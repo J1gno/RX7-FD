@@ -1,0 +1,10 @@
+bin/
+obj/
+*.user
+.vs/
+# Working files that are not part of the mod
+docs/
+sounds/
+release/*
+!release/images/
+assets/Mod Headerjpg.jpg
