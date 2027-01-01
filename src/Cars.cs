@@ -43,13 +43,13 @@ namespace RX7FD
             _restNeedle = _speedo.localRotation;
             _hatch = model.Find("hatch"); _restHatch = _hatch.localRotation;
             _lights = v.GetComponent<VehicleLights>();
-            _up = _lights.HeadlightsOn ? 1f : 0f;
+            _up = _lights.HeadlightsOn && !CarType.IsWide(v) ? 1f : 0f;
             Pose();
             Refresh();
             _engine = new EngineSound(v);
             _bay = new Bay(v, model);
             _key = new Ignition(v, model);
-            _mirrors = new Mirrors(v.transform, model);
+            _mirrors = new Mirrors(v.transform, model, CarModel.Of(v));
             if (Signals.Own) _signals = new Signals(model, v);
         }
 
@@ -86,7 +86,8 @@ namespace RX7FD
             Hatch();
             Steer();
             float to = _lights.HeadlightsOn ? 1f : 0f;
-            if (_up == to) return;
+            // Ver. 2 has fixed headlights.
+            if (_up == to || CarType.IsWide(V)) return;
             _up = Mathf.MoveTowards(_up, to, Time.deltaTime / 0.55f);
             Pose();
         }

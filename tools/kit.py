@@ -73,8 +73,12 @@ def pivot(o, at, parent=None):
     at = Vector(at); o.data.transform(Matrix.Translation(-at)); o.parent = parent
     o.location = at - (parent.location if parent else Vector()); return o
 
-def simplify(o, ratio):
+def simplify(o, ratio, keep=""):
+    """keep: a vertex group that stays as it is; the ratio then holds for the rest."""
     m = o.modifiers.new("d", "DECIMATE"); m.ratio = ratio
+    if keep in o.vertex_groups:
+        g = o.vertex_groups[keep].index; safe = {v.index for v in o.data.vertices if any(q.group == g for q in v.groups)}; n = sum(len(p.vertices) - 2 for p in o.data.polygons); s = sum(len(p.vertices) - 2 for p in o.data.polygons if all(i in safe for i in p.vertices))
+        m.vertex_group, m.invert_vertex_group, m.vertex_group_factor, m.ratio = keep, True, 1000, (s + (n - s) * ratio) / n
     bpy.context.view_layer.objects.active = o; bpy.ops.object.select_all(action="DESELECT"); o.select_set(True)
     bpy.ops.object.modifier_apply(modifier="d"); return o
 

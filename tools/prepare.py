@@ -1,5 +1,6 @@
 """Turns Jiaxing's Mazda RX-7 (assets/source/mazda_rx-7.glb, CC BY 4.0) into the game car.
-Run from the project folder: blender -b --factory-startup -P tools/prepare.py -- assets/rx7.bin [check.blend]"""
+Run from the project folder: blender -b --factory-startup -P tools/prepare.py -- assets/rx7.bin [check.blend]
+Then ver. 2, which holds only the parts that differ: ... -- assets/rx7_wide.bin [check.blend] --wide"""
 import math, os, sys
 import bpy, bmesh
 import numpy as np
@@ -9,7 +10,9 @@ args = sys.argv[sys.argv.index("--") + 1:]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=os.path.join(HERE, "..", "assets", "source", "mazda_rx-7.glb"))
 import bay, export, kit, inside
+from mathutils.bvhtree import BVHTree
 from kit import *
+WIDE = "--wide" in args; args = [a for a in args if a != "--wide"]
 kit.col = col = bpy.context.scene.collection
 raw = kit.raw
 # The game's people are large, so the car grows and its cabin gets taller above the belt line, as on the AE86.
@@ -23,9 +26,9 @@ for o in [o for o in bpy.data.objects if o.type == "MESH"]:
     raw[o.name.replace("RX7_GROUP:", "").replace("polySurface", "p").removesuffix("_0")] = o
 
 for m in list(bpy.data.materials): m.name = "src_" + m.name
-mat("paint", (.93, .93, .91), .0, .72); mat("black", (.022, .022, .024), .0, .3); mat("gloss", (.02, .02, .022), .0, .75)
+mat("paint", (.93, .93, .91), .0, .72); mat("black", (.014, .014, .015), .9, .25); mat("gloss", (.02, .02, .022), .0, .75)
 mat("tyre", (.03, .03, .032), .0, .15); mat("rim", (.52, .53, .55), .75, .6); mat("glass", (.03, .035, .04), .0, .95, .5)
-mat("amber", (.85, .30, .02), .0, .8); mat("red", (.20, .006, .005), .0, .8); mat("lens", (.75, .76, .78), .1, .85); mat("atlas", (1, 1, 1), .0, .30, tex="atlas"); mat("gauges", (1, 1, 1), .0, .5, tex="atlas", emission=.7); mat("engine", (1, 1, 1), .0, .42, tex="engine"); mat("engine_metal", (1, 1, 1), .55, .48, tex="engine"); mat("belt", (1, 1, 1), .0, .25, tex="belt"); mat("clear", (.10, .10, .11), .0, .95, .22); mat("mirror", (.6, .63, .66), .9, .9)
+mat("amber", (.85, .30, .02), .0, .8); mat("red", (.20, .006, .005), .0, .8); mat("lens", (.75, .76, .78), .1, .85); mat("atlas", (1, 1, 1), .0, .30, tex="atlas"); mat("gauges", (1, 1, 1), .0, .5, tex="atlas", emission=.7); mat("cabin", (1, 1, 1), .0, .28, tex="cabin"); mat("controls", (1, 1, 1)); mat("engine", (1, 1, 1), .0, .42, tex="engine"); mat("engine_metal", (1, 1, 1), .55, .48, tex="engine"); mat("belt", (1, 1, 1), .0, .25, tex="belt"); mat("clear", (.10, .10, .11), .0, .95, .22); mat("mirror", (.6, .63, .66), .9, .9)
 
 # ---- what does not belong on this car: badges, lettering, stray faces, the source's rough cabin and flat floor -------------
 def drop(name, want):
@@ -73,6 +76,8 @@ slice_(roof, (0, EDGE, 0), (0, 1, 0)); top = split(roof, lambda f: f.calc_center
 paint(top, "paint"); paint(roof, "gloss")
 for o in take("p10_Car_paint", "p11_Black", "p11_Car_paint"): paint(o, "paint")
 for o in take("p10_Black", "Cylinder.003_Black"): paint(o, "black")
+# The windows' frames are black on the real car; body colour between two black trims showed as thin broken lines.
+frames = paint(cut("p10_Car_paint", lambda lo, hi: .51 < min(abs(lo.x), abs(hi.x)) and max(abs(lo.x), abs(hi.x)) < .72 and lo.z > .76 and -.71 < lo.y and hi.y < .35), "black")
 paint(raw["p11_Mirror"], "mirror"); paint(raw["p10_white_light"], "lens")
 # The smoked covers of the tail lamps run on over the hatch, where the wing's feet hid them.
 flat_ = cut("p10_Glass", lambda f: f.normal.z > .6 and f.calc_center_median().y < at(0, -1.45).y and f.calc_center_median().z < .84 and abs(f.calc_center_median().x) > .5, False); bpy.data.objects.remove(flat_)
@@ -129,9 +134,25 @@ for k in (-1, 1):
     patches.append(o)
 HATCH_HINGE = Vector((0, max(v.co.y for v in hatch.data.vertices), max(v.co.z for v in hatch.data.vertices) - .01))
 gate = pivot(join("hatch", [hatch, hatch_glass] + patches), HATCH_HINGE)
+# A seal under the trunk lid's edge: through the gap one saw the cabin and out of the far windows.
+near_ = BVHTree.FromPolygons([v.co + HATCH_HINGE for v in gate.data.vertices] + [v.co.copy() for v in raw["p10_Car_paint"].data.vertices], [list(q.vertices) for q in gate.data.polygons] + [[len(gate.data.vertices) + i for i in q.vertices] for q in raw["p10_Car_paint"].data.polygons])
+loop_ = []
+for p_, q_ in zip(HATCH, HATCH[1:] + HATCH[:1]):
+    n_ = max(1, round(math.dist(p_, q_) / .06)); loop_ += [Vector(p_).lerp(Vector(q_), i / n_) for i in range(n_)]
+def under_gap(p, n):
+    z = [h.z for d in (-.022, -.012, .012, .022) for h in [near_.ray_cast(Vector((*(p + n * d), 1.5)), Vector((0, 0, -1)))[0]] if h and h.z > .6]; return min(z) - .010 if z else None
+rim_ = []
+for i, p_ in enumerate(loop_):
+    t_ = (loop_[(i + 1) % len(loop_)] - loop_[i - 1]).normalized(); n_ = Vector((t_.y, -t_.x)); z_ = under_gap(p_, n_)
+    if z_: back_ = p_.y < -1.93 and abs(p_.x) < .5; rim_.append([Vector((*(p_ - n_ * .020), z_)), Vector((*(p_ + n_ * (.036 if back_ else .020)), z_ - (.012 if back_ else 0)))])
+seal = solid("seal", "black", [tuple(q) for r in rim_ for q in r], [(i * 2, i * 2 + 1, (i * 2 + 3) % (2 * len(rim_)), (i * 2 + 2) % (2 * len(rim_))) for i in range(len(rim_))], smooth=60)
+for q in seal.data.polygons:
+    if q.normal.z < 0: q.flip()
+print("SEAL", len(rim_), "of", len(loop_))
 HOOD_HINGE = Vector((0, at(0, .80).y, .78))
 lid = empty("hood", HOOD_HINGE); hood.name = "hood_paint"; pivot(paint(hood, "paint"), HOOD_HINGE, lid)
 
+def facing_up(o): o.data.flip_normals() if sum(q.normal.z for q in o.data.polygons) < 0 else None; return o
 # A closed floor; the source has a hole there.
 floor = [block("fl", "black", (-.57, -1.72, .170), (.57, 1.62, .185)), block("fl", "black", (-.845, -.80, .125), (.845, .80, .150))]
 # Dark sheets behind the openings in the bumpers and the tail panel.
@@ -145,12 +166,26 @@ low_ = [v.co + HOOD_HINGE for v in hood.data.vertices]
 def rear(x):
     c = min((v for v in low_ if abs(abs(v.x) - min(abs(x), .645)) < .06), key=lambda v: v.y); return c.y, c.z
 xs_ = [-.70 + i * .10 for i in range(15)]; rows_ = []
-for x in xs_: y, z = rear(x); rows_.append([(x, y - .13, z - .012), (x, y - .03, z - .014), (x, y + .012, z - .020), (x, y + .040, z - .040), (x, y + .044, z - .085)])
+for x in xs_: y, z = rear(x); rows_.append([(x, y - (.13 if abs(x) < .45 else .05), z - .012), (x, y - .03, z - .014), (x, y + .012, z - .020), (x, y + .040, z - .040), (x, y + .044, z - .085)])
 cowl = solid("cowl", "black", [q for r in rows_ for q in r], [(i * 5 + j, i * 5 + 5 + j, i * 5 + 6 + j, i * 5 + 1 + j) for i in range(14) for j in range(4)], smooth=50)
 if sum(q.normal.z for q in cowl.data.polygons) < 0: cowl.data.flip_normals()
 floor.append(cowl)
+# What fills the strip between windscreen and hood on the real car: a slotted plastic panel, and two wipers lying on the glass.
+over_ = [(n, BVHTree.FromPolygons([v.co + off for v in o.data.vertices], [q.vertices for q in o.data.polygons])) for n, o, off in [("glass", glass, Vector()), ("hood", hood, HOOD_HINGE)] + [("panel", o, Vector()) for o in [top, roof, frames, seal] + [raw[n] for n in ("p11_Black", "p11_Car_paint", "p10_Black", "p10_Car_paint") if n in raw]]]
+def above(x, y): return max(((h.z, n) for n, t in over_ for h in [t.ray_cast(Vector((x, y, 1.5)), Vector((0, 0, -1)))[0]] if h), default=(0, ""))
+def strip(x): ys = [y for y in np.arange(.44, .84, .003) if above(x, y)[1] == "panel" and above(x, y)[0] > .74]; return (min(ys), max(ys)) if ys else None
+bars = []
+for x in np.arange(-.57, .571, .0165):
+    if min(abs(x - c) for c in (-.20, .20, .42)) < .03 or not strip(x): continue   # solid pieces between the slotted ones
+    a_, b_ = strip(x); a_, b_ = a_ + .010, b_ - .010; q = [(x + d, y, above(x, y)[0] + h) for y in (a_, (a_ + b_) / 2, b_) for d, h in ((-.0042, .0005), (-.0030, .0050), (.0030, .0050), (.0042, .0005))]
+    if b_ - a_ > .02: bars.append(facing_up(solid("bar", "gloss", q, [(i * 4 + j, i * 4 + 4 + j, i * 4 + 5 + j, i * 4 + 1 + j) for i in range(2) for j in range(3)], smooth=20)))
+def tube(mt, path, r, n=6): r = r if isinstance(r, (list, tuple)) else [r] * len(path); return solid("tube", mt, [tuple(Vector(p) + Vector((0, math.cos(a) * q, math.sin(a) * q))) for p, q in zip(path, r) for a in (2 * math.pi * i / n for i in range(n))], [(i * n + j, i * n + (j + 1) % n, i * n + n + (j + 1) % n, i * n + n + j) for i in range(len(path) - 1) for j in range(n)] + [tuple(range(n)), tuple((len(path) - 1) * n + j for j in range(n))], smooth=50)
+def foot(x, up): a_ = strip(x)[0] - .020 - up; return Vector((x, a_, above(x, a_)[0]))
+for x0, x1, x2 in ((.50, .36, -.10), (.02, -.14, -.56)):
+    bars.append(tube("black", [foot(x1 + (x2 - x1) * i / 8, .012) + Vector((0, 0, .006)) for i in range(9)], .0055)); mid_ = foot((x1 + x2) / 2, .012) + Vector((0, 0, .016)); hub_ = Vector((x0, sum(strip(x0)) / 2, above(x0, sum(strip(x0)) / 2)[0] + .012))
+    bars.append(tube("gloss", [hub_, hub_.lerp(mid_, .30) + Vector((0, 0, .010)), hub_.lerp(mid_, .65) + Vector((0, 0, .007)), mid_], [.0095, .0075, .0060, .0045])); bars.append(facing_up(solid("hub", "gloss", [(hub_.x + .015 * math.cos(a), hub_.y + .015 * math.sin(a), hub_.z + h) for h in (-.010, .008) for a in (2 * math.pi * i / 10 for i in range(10))], [(i, (i + 1) % 10, 10 + (i + 1) % 10, 10 + i) for i in range(10)] + [tuple(range(10, 20))])))
+print("STRIP", len(bars), sum(len(q.vertices) - 2 for o in bars for q in o.data.polygons), [tuple(round(float(v), 3) for v in strip(x)) for x in (0, .3, .55)]); floor += bars
 # And the corners between dash and fender, where light came in by the windscreen pillars.
-from mathutils.bvhtree import BVHTree
 skin_ = raw["p10_Car_paint"].data; skin_ = BVHTree.FromPolygons([v.co for v in skin_.vertices], [q.vertices for q in skin_.polygons])
 for k in (-1, 1):
     tops = [(x, q.z - .008) for x in [.56 + i * .03 for i in range(11)] for q in [skin_.ray_cast(Vector((k * x, .66, 1.2)), Vector((0, 0, -1)))[0]] if q and q.z > .6]
@@ -160,12 +195,29 @@ for k in (-1, 1):
 # The fenders and pillar feet have only an outside: a black inside for them, seen over the ends of the dash.
 lining = dup(raw["p10_Car_paint"], "lining"); bm = bmesh.new(); bm.from_mesh(lining.data)
 def near_dash(f): c = f.calc_center_median(); return .52 < abs(c.x) < .92 and .12 < c.y < .78 and .66 < c.z < .87 and (c.y > .40 or c.z < .71)   # the rest has the cabin's own lining
-bmesh.ops.delete(bm, geom=[f for f in bm.faces if not near_dash(f)], context="FACES"); bm.normal_update()
+bmesh.ops.delete(bm, geom=[f for f in bm.faces if not near_dash(f) or abs(f.normal.y) > .6], context="FACES"); bm.normal_update()   # not the walls of the door gap, which would show as a second line
 for v in bm.verts: v.co -= v.normal * .003
 bmesh.ops.reverse_faces(bm, faces=bm.faces); bm.to_mesh(lining.data); bm.free(); paint(lining, "black"); print("LINING", sum(len(q.vertices) - 2 for q in lining.data.polygons)); floor.append(lining)
-body = join("body", take("p10_Car_paint") + [top, roof, tail] + take("p11_Black", "p11_Car_paint", "p10_Black", "Cylinder.003_Black", "p11_Mirror", "p10_white_light") + floor + wells)
+body = join("body", take("p10_Car_paint") + [top, roof, tail, frames, seal] + take("p11_Black", "p11_Car_paint", "p10_Black", "Cylinder.003_Black", "p11_Mirror", "p10_white_light") + floor + wells)
 for q in body.data.polygons:   # the bumper's lower edge behind the front wheels, which showed as a white scrap
-    if q.center.z < .185 and q.center.y > 1.45 and abs(q.center.x) > .7 and body.data.materials[q.material_index].name == "paint": q.material_index = [m.name for m in body.data.materials].index("black")
+    if (q.center.z < .185 and q.center.y > 1.45 and abs(q.center.x) > .7 or q.center.z > .80 and q.center.y < -2.02 and abs(q.center.x) < .5) and body.data.materials[q.material_index].name == "paint": q.material_index = [m.name for m in body.data.materials].index("black")
+# The walls of the panel gaps are dark: lit in body colour they made the lines between door and fender look broken.
+bpy.context.view_layer.update(); metal = [body, hood, gate]; from_ = np.cumsum([0] + [len(o.data.vertices) for o in metal])
+walls = BVHTree.FromPolygons([o.matrix_world @ v.co for o in metal for v in o.data.vertices], [[n + i for i in q.vertices] for o, n in zip(metal, from_) for q in o.data.polygons])
+for o in metal:
+    names_ = [m.name for m in o.data.materials]; dark_ = []
+    for q in o.data.polygons:
+        if names_[q.material_index] != "paint": continue
+        h, n_, i, d = walls.ray_cast(o.matrix_world @ q.center + q.normal * 1e-4, q.normal, .012)
+        c = o.matrix_world @ q.center; fold = .69 < abs(c.x) < .715 and -.802 < c.y < -.770 and .835 < c.z < .857 or o is hood and abs(c.x) > .679 and c.y < .47   # folds in the corners of side window and hood; the hood's rolled rear edge, next, would glare white at the driver
+        if fold or o is hood and c.y < .78 and q.normal.y < -.08 or h and n_.dot(q.normal) < -.5: dark_.append(q.index)
+    if "black" not in names_: o.data.materials.append(bpy.data.materials["black"]); names_.append("black")
+    for i in dark_: o.data.polygons[i].material_index = names_.index("black")
+    print("GAP WALLS", o.name, len(dark_))
+# The wing's feet end at the trunk lid's skin; what reached through it hung below the rear window.
+bpy.context.view_layer.update(); skin_ = BVHTree.FromPolygons([gate.matrix_world @ v.co for v in gate.data.vertices], [q.vertices for q in gate.data.polygons]); bm = bmesh.new(); bm.from_mesh(wing.data)
+below = lambda c: (lambda h: h is not None and c.z < h.z - .003)(skin_.ray_cast(Vector((c.x, c.y, 1.6)), Vector((0, 0, -1)))[0])
+gone = [f for f in bm.faces if all(below(wing.matrix_world @ v.co) for v in f.verts)]; print("FEET", len(gone), "of", len(bm.faces)); bmesh.ops.delete(bm, geom=gone, context="FACES"); bm.to_mesh(wing.data); bm.free()
 nodes = [body, glass, lid, hood, gate, pivot(wing, HATCH_HINGE, gate), lip, brake, reverse, *ind.values(), *pop]
 
 # ---- wheels: a turned tyre without a maker's name, and the source's rim ------------------------------------------------------------
@@ -181,7 +233,6 @@ for src_ in ("Circle.008", "Circle.009", "Circle.010", "Circle.012"):
     nodes += [pivot(tyre, mid), pivot(rim, mid, tyre)]
 
 # ---- under the hood --------------------------------------------------------------------------------------------------------------
-def facing_up(o): o.data.flip_normals() if sum(q.normal.z for q in o.data.polygons) < 0 else None; return o
 OPEN = 50  # degrees the hood opens; Bay.HoodAngle in the mod
 hv = [v.co + HOOD_HINGE for v in hood.data.vertices]
 def edge_at(y): c = max((v for v in hv if abs(v.y - y) < .09 and v.x > 0), key=lambda v: v.x); return (y, min(c.x, .684), c.z)
@@ -219,7 +270,8 @@ for v in nose.data.vertices:   # clear of the closed hood
     h = below(v.co.x, v.co.y)
     if h: v.co.z = min(v.co.z, h.z - .008)
 print("NOSE", sum(len(q.vertices) - 2 for q in nose.data.polygons))
-eng["bay"] = join("bay", [eng["bay"], wall, nose, facing_up(solid("tray", "black", [(-.80, 1.45, .20), (.80, 1.45, .20), (.62, 2.02, .20), (-.62, 2.02, .20)], [(0, 1, 2, 3)]))])
+TRAY = [(.80, 1.45), (.74, 1.78), (.59, 1.85), (.45, 1.842), (.20, 1.842)]   # stays behind both cars' bumpers
+eng["bay"] = join("bay", [eng["bay"], wall, nose, facing_up(solid("tray", "black", [(k * x, y, .20) for k, side_ in ((1, TRAY), (-1, TRAY[::-1])) for x, y in side_], [tuple(range(2 * len(TRAY)))]))])
 # Nothing under the closed hood may touch it.
 for n, o in eng.items():
     high = [(round(v.co.x, 2), round(v.co.y, 2), round(v.co.z - h.z, 3)) for v in o.data.vertices for h in [below(v.co.x, v.co.y)] if h and v.co.z > h.z - .006 and abs(v.co.x) < .62]
@@ -233,7 +285,13 @@ if "--nobake" not in args:
     for n in ("engine", "engine_metal"): m = bpy.data.materials[n]; x = m.node_tree.nodes.new("ShaderNodeTexImage"); x.image = bpy.data.images["engine"]; m.node_tree.links.new(x.outputs[0], m.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
 
 # ---- inside ------------------------------------------------------------------------------------------------------------------
-cab = inside.build()
+bpy.context.view_layer.update(); over = BVHTree.FromPolygons([o.matrix_world @ v.co for o in (glass, hood, body) for v in o.data.vertices], [[k + i for i in q.vertices] for o, k in ((glass, 0), (hood, len(glass.data.vertices)), (body, len(glass.data.vertices) + len(hood.data.vertices))) for q in o.data.polygons])
+def ceiling(x, y):
+    h = over.ray_cast(Vector((x, y, 1.5)), Vector((0, 0, -1)))[0]
+    return h.z if h else None
+def wall(k, y, z):
+    hs = [over.ray_cast(Vector((k * .45, y + a, z + b)), Vector((k, 0, 0)))[0] for a in (-.02, 0) for b in ((-.01, 0, .01) if z < .8 else (0,))]; return min([abs(h.x) for h in hs if h] or [.66])   # the nearest thing around the point
+cab = inside.build(ceiling, wall, rim_)
 def on_mirror(c): return abs(c.x) > .715 and c.y > .05 and (c.z > .785 or .17 < c.y < .30)   # housing, arm and foot: closed, nobody sees their inside
 def inner(f):
     """The source's inner sheets of doors and pillars, painted like the outside."""
@@ -247,6 +305,8 @@ def roof(o):
     for f in b.faces:
         if all((f.calc_center_median() - at_).dot(way) > 0 for at_, way in ROOF) and all((l[uv].uv - Vector(inside.DARK)).length < 1e-3 for l in f.loops):
             for l in f.loops: l[uv].uv = inside.SW["roof"]
+    light = lambda f: (f.loops[0][uv].uv - Vector(inside.SW["roof"])).length < 1e-3
+    bmesh.ops.split_edges(b, edges=[e for e in b.edges if len(e.link_faces) == 2 and light(e.link_faces[0]) != light(e.link_faces[1])])   # or the two colours run into each other when baked
     b.to_mesh(o.data); b.free()
 def lining(objs, name, pick):
     """The inside of the shell: the same faces turned inwards. Inner sheets already look inwards."""
@@ -281,13 +341,39 @@ ends = dup(cab["interior"], "dash_ends"); nodes.append(ends)
 for o, keep in ((ends, True), (cab["interior"], False)):
     b2 = bm.copy(); bmesh.ops.delete(b2, geom=[f for f in b2.faces if f.select != keep], context="FACES"); b2.to_mesh(o.data); b2.free()
 bm.free()
+# From outside nobody may meet the cabin before the car's own skin or glass.
+def pokes():
+    bpy.context.view_layer.update(); tree = lambda names: BVHTree.FromPolygons(*(lambda os, at_: ([o.matrix_world @ v.co for o in os for v in o.data.vertices], [[n + i for i in q.vertices] for o, n in zip(os, at_) for q in o.data.polygons]))(*(lambda os: (os, np.cumsum([0] + [len(o.data.vertices) for o in os])))([bpy.data.objects[n] for n in names])))
+    shell_, cab_ = tree(["body", "glass", "hatch", "hood_paint", "lid_l", "lid_r"]), tree(["interior", "dash_ends"]); out = []
+    for way, a0, a1, b0, b1 in ((Vector((1, 0, 0)), -2.0, .8, .64, 1.25), (Vector((-1, 0, 0)), -2.0, .8, .64, 1.25), (Vector((0, 0, -1)), -.95, .95, -2.0, .8)):
+        for a in np.arange(a0, a1, .007):
+            for b in np.arange(b0, b1, .007):
+                p = Vector((a, b, 2)) if way.z else Vector((-2 * way.x, a, b)); h = cab_.ray_cast(p, way)
+                if not h[0]: continue
+                s = shell_.ray_cast(p, way, h[3] + .03)
+                if s[0] and s[3] < h[3] - .0004: continue
+                # In a panel gap the skin beside the point is nearer than the cabin is.
+                side_ = [c[3] for d in (-.016, .016) for e in (Vector((d, 0, 0)) if way.z else Vector((0, d, 0)), Vector((0, d, 0)) if way.z else Vector((0, 0, d))) for c in [shell_.ray_cast(p + e, way)] if c[0]]
+                if side_ and min(side_) < h[3] - .002: continue
+                out.append(tuple(round(c, 2) for c in h[0]))
+    return out
+# In the windscreen's corners the body's black ledge and the dash cut through each other; where the dash lies, the ledge goes.
+bpy.context.view_layer.update(); dash_ = BVHTree.FromPolygons(*(lambda os: ([o.matrix_world @ v.co for o in os for v in o.data.vertices], [[n + i for i in q.vertices] for o, n in zip(os, (0, len(os[0].data.vertices))) for q in o.data.polygons]))([cab["interior"], ends]))
+b = bmesh.new(); b.from_mesh(body.data); black_ = [m.name for m in body.data.materials].index("black"); on_dash = lambda p: bool(dash_.ray_cast(p + Vector((0, 0, .03)), Vector((0, 0, -1)), .065)[0])
+gone = [f for f in b.faces if f.material_index == black_ and abs(f.normal.z) > .5 and abs(f.calc_center_median().x) > .5 and .30 < f.calc_center_median().y < .62 and .70 < f.calc_center_median().z < .80 and all(on_dash(f.calc_center_median().lerp(v.co, .9)) for v in f.verts)]
+dull = [f for f in b.faces if body.data.materials[f.material_index].name == "gloss" and f.normal.z > .5 and f.calc_center_median().y > .30 and .74 < f.calc_center_median().z < .84]   # the panel under the wipers is matt plastic; glossy, it threw the sun at the driver
+for f in dull: f.material_index = black_
+print("DULL", len(dull), "LEDGE", len(gone)); bmesh.ops.delete(b, geom=gone, context="FACES"); b.to_mesh(body.data); b.free()
+out_ = pokes(); print("OUTSIDE", len(out_), sorted(set(out_))[:30])
+if out_ and "--nobake" not in args: sys.exit("the cabin pokes through the car's skin")
 shell = lining([body], "ln", lambda f: in_cabin(f) and not on_mirror(f.calc_center_median()))
 # The body gives its inner sheets to the cabin; from outside nobody sees them.
 b = bmesh.new(); b.from_mesh(body.data); paint_ = [m.name for m in body.data.materials].index("paint"); gone = [f for f in b.faces if f.material_index == paint_ and in_cabin(f) and inner(f)]; print("INNER", len(gone)); bmesh.ops.delete(b, geom=gone, context="FACES"); b.to_mesh(body.data); b.free()
 interior = join("interior", [cab["interior"], shell]); gate_in = lining([gate], "hatch_lining", lambda f: True); gate_in.parent = gate; gate_in.location = (0, 0, 0)
 nodes += [interior, gate_in] + [cab[n] for n in ("steering", "gear_stick", "ignition_key", "needle_speed", "needle_rpm", "glass_rear")] + [empty("ignition_lock", inside.LOCK)] + [empty("seat_%d" % i, (k * inside.SEAT.x, inside.SEAT.y, inside.SEAT.z)) for i, k in enumerate((1, -1))]
 ATLAS = inside.atlas(os.path.join(HERE, "..", "assets", "cabin.png")); im = bpy.data.images.new("atlas", ATLAS.shape[1], ATLAS.shape[0]); im.pixels = ATLAS.ravel().tolist(); ATLAS_PNG = os.path.join(bpy.app.tempdir, "atlas.png"); im.filepath_raw = ATLAS_PNG; im.file_format = "PNG"; im.save(); im.pack()
-for n in ("atlas", "gauges"): m = bpy.data.materials[n]; x = m.node_tree.nodes.new("ShaderNodeTexImage"); x.image = im; m.node_tree.links.new(x.outputs[0], m.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
+bpy.data.images.load(os.path.join(HERE, "controls.png")).name = "controls"
+for n in ("atlas", "gauges", "controls"): m = bpy.data.materials[n]; x = m.node_tree.nodes.new("ShaderNodeTexImage"); x.image = bpy.data.images["controls"] if n == "controls" else im; m.node_tree.links.new(x.outputs[0], m.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
 
 for n in list(raw):
     if n.endswith("_TIRE"): bpy.data.objects.remove(raw.pop(n))
@@ -297,7 +383,26 @@ def slim(o, angle, ratio=1.):
 slim(wing, 2, .45); slim(lip, 2); simplify(weld(cab["steering"], 1e-5, 40), .66)  # the body stays whole: a slimmer door reflects as if it had dents
 for w in ("fl", "fr", "rl", "rr"): simplify(bpy.data.objects["rim_" + w], .55)
 for n in ("lid_l", "lid_r", "lamp_ind_l", "lamp_ind_r"): simplify(bpy.data.objects[n], .5)
-simplify(glass, .6); simplify(weld(interior, 1e-5, 40), .72); roof(interior); roof(gate_in)   # joined first, or thinning eats the caps
+simplify(glass, .6); inside.unseen(weld(interior, 1e-5, 40), [body]); simplify(interior, .515, "keep"); roof(interior); roof(gate_in)   # joined first, or thinning eats the caps
+# Looking back from the seats or down into the open trunk, every ray below the rear window has to meet the cabin's front side; the game does not draw backs.
+bpy.context.view_layer.update(); back_ = BVHTree.FromPolygons([interior.matrix_world @ v.co for v in interior.data.vertices], [q.vertices for q in interior.data.polygons])
+def meets(p, d):
+    for _ in range(12):
+        h, n, i, l = back_.ray_cast(p, d)
+        if not h: return False
+        if n.dot(d) < 0: return True
+        p = h + d * 1e-4
+    return False
+spots = [Vector((x, -2.0 + .25 * abs(x), z)) for x in np.arange(-.54, .55, .04) for z in np.arange(.58, .745, .02)]; eyes = [Vector((x, y, z)) for x in (-.36, 0, .36) for y in (-.35, -.2) for z in (.9, 1.02)]
+open_ = [(e, s) for e in eyes for s in spots if not meets(e, (s - e).normalized())]; print("SEE-THROUGH", len(open_), "of", len(eyes) * len(spots), [tuple(round(c, 2) for c in s) for _, s in open_[:6]])
+if open_: sys.exit("one can look out through the back")
+CABIN_PNG = os.path.join(bpy.app.tempdir, "cabin.png")
+if "--nobake" not in args or "--cabin" in args: inside.bake([interior, bpy.data.objects["dash_ends"], cab["steering"]], bpy.data.images["controls"], CABIN_PNG)
+if WIDE:
+    import wide
+    mat("carbon", (.5, .5, .5), .0, .78, tex="carbon"); mat("steel", (.50, .50, .51), .75, .62); mat("smoke", (.03, .033, .038), .0, .95, .58); mat("burnt", (.10, .08, .46), .85, .8)
+    CARBON_PNG = os.path.join(bpy.app.tempdir, "carbon.png"); weave_ = wide.carbon_png(CARBON_PNG); m = bpy.data.materials["carbon"]; x = m.node_tree.nodes.new("ShaderNodeTexImage"); x.image = weave_; m.node_tree.links.new(x.outputs[0], m.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
+    bpy.context.view_layer.update(); wide.apply({o.name: o for o in nodes}, HOOD_HINGE, HATCH_HINGE); body = bpy.data.objects["body"]
 def bare(o, least):
     """Drops every loose piece smaller than this, like knobs and slats, before simplifying."""
     b = bmesh.new(); b.from_mesh(o.data); small = []
@@ -311,7 +416,7 @@ def lod(o, ratios, angle=0, drop=0):
         if angle: flatten(n, angle * i)
         if drop: bare(n, drop)
         simplify(n, r) if r < 1 else None; nodes.append(n)
-lod(body, (.45, .15)); lod(glass, (.5, .2), 3); lod(gate, (.7, .4), 3); lod(hood, (.6, .3), 3); lod(interior, (.22,), drop=.17); lod(cab["steering"], (.25, .08)); lod(wing, (.4, .12)); lod(lip, (.5, .2)); lod(bayo, (.4, .09), drop=.035); lod(motor, (.4, .07), drop=.035)
+lod(body, (.40, .095) if WIDE else (.45, .135)); lod(glass, (.5, .2), 3); lod(gate, (.7, .4), 3); lod(hood, (.6, .3), 3); lod(interior, (.18,), drop=.17); lod(cab["steering"], (.25, .08)); lod(wing, (.4, .12)); lod(lip, (.5, .2)); lod(bayo, (.4, .09), drop=.035); lod(motor, (.4, .07), drop=.035)
 for w in ("fl", "fr", "rl", "rr"): lod(bpy.data.objects["wheel_" + w], (.5, .2)); lod(bpy.data.objects["rim_" + w], (.6, .18))
 for n in ("lid_l", "lid_r", "lamp_ind_l", "lamp_ind_r", "lamp_brake"): lod(bpy.data.objects[n], (.4, .12))
 # From afar: plain blocks and the bare lining. Simplifying the real cabin this far would push it out through the doors.
@@ -340,7 +445,7 @@ m = bpy.data.materials["belt"]; x = m.node_tree.nodes.new("ShaderNodeTexImage");
 bpy.context.view_layer.update()
 size = lambda o: sum(len(p.vertices) - 2 for p in o.data.polygons) if o.type == "MESH" else 0
 for o in nodes: print("NODE %-16s %5d at %s" % (o.name, size(o), tuple(round(c, 3) for c in o.location)))
-if "--nobake" not in args: export.write(args[0], nodes, {"atlas": ATLAS_PNG, "belt": BELT_PNG, "engine": ENGINE_PNG})
+if "--nobake" not in args: export.write(args[0], nodes, {"atlas": ATLAS_PNG, "cabin": CABIN_PNG, "belt": BELT_PNG, "engine": ENGINE_PNG, **({"carbon": CARBON_PNG} if WIDE else {})}, os.path.join(HERE, "..", "assets", "rx7.bin") if WIDE else None)
 if len(args) > 1:
     for o in list(bpy.data.objects):
         if o not in nodes: bpy.data.objects.remove(o)

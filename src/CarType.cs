@@ -21,12 +21,17 @@ namespace RX7FD
     internal static class CarType
     {
         internal const string DriftPart = "rx7fd_drift", DriftSlot = "rx7fd_mode", DriftKey = "part." + DriftSlot;
-        /// <summary>Saves name the car by this code, so it must never change.</summary>
-        internal const string Code = "rx7_fd", Name = "RX-7 FD";
-        internal static bool Is(LandVehicle v) => v != null && v.VehicleCode == Code;
+        /// <summary>The stock car, and ver. 2 with the wide-body kit. Saves name a car by its code, so these must never change.</summary>
+        private const string Stock = "rx7_fd", Kit = "rx7_fd_v2";
+        internal static readonly string[] Codes = { Stock, Kit };
+        private static string NameOf(string code) => code == Kit ? "RX-7 FD ver. 2" : "RX-7 FD";
+        internal static bool Is(LandVehicle v) => v != null && Codes.Contains(v.VehicleCode);
+        /// <summary>Ver. 2: fixed headlights, a wing of its own, wider wheels.</summary>
+        internal static bool IsWide(LandVehicle v) => v.VehicleCode == Kit;
         /// <summary>The mode as this machine shows it, which for a borrowed car is the driver's own choice.</summary>
         internal static bool Drifts(LandVehicle v) => ChassisApi.ShownTuning(v, DriftKey) == DriftPart;
-        private const float Price = 30000f, Top = 100f;
+        private const float Top = 100f;
+        private static float PriceOf(string code) => code == Kit ? 38000f : 30000f;
         /// <summary>The Shitbox's own, which this car inherits.</summary>
         internal const int TrunkSlots = 5;
         /// <summary>Height of the road below the Shitbox's root, from its wheels: -0.221 - 0.0675 - 0.3375.</summary>
@@ -39,20 +44,25 @@ namespace RX7FD
 
         internal static void Register()
         {
-            VehicleRegistry.RegisterType(new VehicleTypeDefinition { Code = Code, BaseCode = "shitbox", Name = Name, Price = Price, TopSpeed = Top, OnBuild = Dress });
-            ChassisApi.SetPaintTargets(Code, v => PaintSlots(v.transform));
+            foreach (string code in Codes)
+            {
+                VehicleRegistry.RegisterType(new VehicleTypeDefinition { Code = code, BaseCode = "shitbox", Name = NameOf(code), Price = PriceOf(code), TopSpeed = Top, OnBuild = root => Dress(root, code) });
+                ChassisApi.SetPaintTargets(code, v => PaintSlots(v.transform, CarModel.Of(v)));
+            }
             VehicleRegistry.OnTypesRegistered += NameIt;
 
             ChassisApi.RegisterTuningPart(new TuningPart
             {
                 Id = DriftPart, Slot = DriftSlot, Label = "Drift Mode", Stats = new TuningStats { Torque = 1.15f, Steer = 1.45f },
-                Fits = { [Code] = new PartFit() },
+                Fits = Codes.ToDictionary(c => c, _ => new PartFit()),
             });
             Gears.Register();
         }
 
-        private static void Dress(GameObject root)
+        private static void Dress(GameObject root, string code)
         {
+            bool wide = code == Kit;
+            var file = wide ? CarModel.Wide : CarModel.File;
             var v = root.GetComponent<LandVehicle>();
             var lights = root.GetComponent<VehicleLights>();
             var old = root.transform.Find("Shitbox");
@@ -65,12 +75,12 @@ namespace RX7FD
             model.transform.localPosition = new Vector3(0f, Ground, 0f);
             // Chassis takes the first LOD group it finds for the body, and the wheels have their own.
             model.transform.SetAsFirstSibling();
-            var node = CarModel.Build(model.transform, root.layer, paint);
+            var node = CarModel.Build(file, model.transform, root.layer, paint);
             EngineSound.Mute(root);
 
             Wheels(v, node);
-            Lamps(lights, node);
-            Colliders(root, old);
+            Lamps(lights, node, wide);
+            Colliders(root, old, wide);
 
             v.Storage.StorageEntityName = "Trunk";
             // What lies in the trunk shows while it is open: onto this car's boot floor, which is a little higher and narrower.
@@ -78,7 +88,7 @@ namespace RX7FD
             shelf.localPosition = new Vector3(0.531f, Ground + 0.635f, 1.80f);
             shelf.localScale = new Vector3(0.85f, 1f, 1f);
 
-            var slots = PaintSlots(root.transform);
+            var slots = PaintSlots(root.transform, file);
             var meshes = new Il2CppReferenceArray<VehicleColor.BodyMesh>(slots.Count);
             for (int i = 0; i < slots.Count; i++) meshes[i] = new VehicleColor.BodyMesh { Renderer = slots[i].Renderer.Cast<MeshRenderer>(), MaterialIndex = slots[i].MaterialIndex };
             // The Bodyshop paints through Chassis. The game's own colour would show whenever that paint comes off, and the
@@ -100,14 +110,14 @@ namespace RX7FD
             v.centerOfMass.localPosition = new Vector3(0f, -0.30f, 0.02f);
 
             foreach (var ps in root.GetComponentsInChildren<ParticleSystem>(true))
-                if (ps.gameObject.name == "SmokeParticles") ps.transform.position = root.transform.TransformPoint(0.55f, Ground + 0.28f, -2.42f);
+                if (ps.gameObject.name == "SmokeParticles") ps.transform.position = root.transform.TransformPoint(wide ? 0.47f : 0.55f, Ground + (wide ? 0.24f : 0.29f), wide ? -2.50f : -2.42f);
 
             Lods(model, node);
             // Bare until Car looks up what this one has.
             foreach (var n in node)
                 if (n.Key is "spoiler_1" or "lip_1" or "bay" or "hood_under") n.Value.gameObject.SetActive(false);
-            ChassisApi.Register(Profile(v, model.transform, node));
-            Core.Log.Msg(Name + " built: " + node.Count + " parts.");
+            ChassisApi.Register(Profile(code, v, model.transform, node));
+            Core.Log.Msg(NameOf(code) + " built: " + node.Count + " parts.");
         }
 
         private static void Wheels(LandVehicle v, Dictionary<string, Transform> node)
@@ -137,7 +147,7 @@ namespace RX7FD
             }
         }
 
-        private static void Lamps(VehicleLights l, Dictionary<string, Transform> node)
+        private static void Lamps(VehicleLights l, Dictionary<string, Transform> node, bool wide)
         {
             l.headLightMeshes = Renderers(node, "lamp_head_l", "lamp_head_r");
             l.brakeLightMeshes = Renderers(node, "lamp_brake");
@@ -148,12 +158,12 @@ namespace RX7FD
             l.reverseLightMat_Off = CarModel.Mat("lens");
             // The beams point ahead when the pop-ups are up, so that is how they are fitted.
             var folded = new[] { node["popup_l"].localRotation, node["popup_r"].localRotation };
-            node["popup_l"].localRotation = folded[0] * Raised(1f); node["popup_r"].localRotation = folded[1] * Raised(1f);
+            if (!wide) { node["popup_l"].localRotation = folded[0] * Raised(1f); node["popup_r"].localRotation = folded[1] * Raised(1f); }
             for (int i = 0; i < l.headLightSources.Length && i < 2; i++)
             {
                 var t = l.headLightSources[i].transform;
                 t.SetParent(node[i == 0 ? "lamp_head_l" : "lamp_head_r"], true);
-                t.position = Center(l.headLightMeshes[i], out _) + l.transform.forward * 0.05f;
+                t.position = Center(l.headLightMeshes[i], out _) + l.transform.forward * (wide ? 0.25f : 0.05f);
             }
             node["popup_l"].localRotation = folded[0]; node["popup_r"].localRotation = folded[1];
             Spread(l.brakeLightSources, l.brakeLightMeshes[0]);
@@ -179,18 +189,19 @@ namespace RX7FD
         private static Il2CppReferenceArray<MeshRenderer> Renderers(Dictionary<string, Transform> node, params string[] names)
             => new(names.Select(n => node[n].GetComponent<MeshRenderer>()).ToArray());
 
-        /// <summary>The Shitbox's own colliders, stretched from its 4.0 x 1.77 m to the model's 4.7 x 1.94 m.</summary>
-        private static void Colliders(GameObject root, Transform old)
+        /// <summary>The Shitbox's own colliders, stretched from its 4.0 x 1.77 m to the model's 4.7 x 1.94 m, or 2.04 m with the kit.</summary>
+        private static void Colliders(GameObject root, Transform old, bool wide)
         {
+            float more = wide ? 1.05f : 1f;
             foreach (string name in new[] { "Main Collider", "Roof Collider" })
             {
                 var t = old.Find(name);
                 // Turned a quarter about x, so the mesh's own y is the car's length.
-                t.localScale = Vector3.Scale(t.localScale, new Vector3(1.10f, 1.175f, 0.97f));
+                t.localScale = Vector3.Scale(t.localScale, new Vector3(1.10f * more, 1.175f, 0.97f));
                 t.position += root.transform.forward * Middle;
             }
             var box = root.transform.Find("BoundingBox");
-            box.localScale = new Vector3(1.98f, 1.42f, 4.74f);
+            box.localScale = new Vector3(1.98f * more, 1.42f, 4.74f);
             box.localPosition = new Vector3(0f, Ground + 0.71f, Middle);
         }
 
@@ -230,9 +241,9 @@ namespace RX7FD
             group.RecalculateBounds();
         }
 
-        private static ChassisProfile Profile(LandVehicle v, Transform model, Dictionary<string, Transform> node)
+        private static ChassisProfile Profile(string code, LandVehicle v, Transform model, Dictionary<string, Transform> node)
         {
-            var p = new ChassisProfile { Code = Code, Frame = CarModel.Root, Lamps = new LampProfile() };
+            var p = new ChassisProfile { Code = code, Frame = CarModel.Root, Lamps = new LampProfile() };
             // Without names Chassis still handles the switch and leaves the lamps to this mod.
             if (!Signals.Own) { p.Lamps.Left.Add("lamp_ind_l"); p.Lamps.Right.Add("lamp_ind_r"); }
             // The model's wheel lies flat in its pivot, so the column is the up axis; Chassis expects forward otherwise.
@@ -270,18 +281,18 @@ namespace RX7FD
         {
             seat.Recline = 17f;
             seat.Root += new Vector3(0f, -0.06f, 0f);
-            seat.Eyes = at + new Vector3(0f, 0.95f, -0.09f);
+            seat.Eyes = at + new Vector3(0f, 0.92f, -0.09f);
             seat.Feet.Position = at + new Vector3(0.12f, 0.17f, 0.74f);
             seat.Feet.Knee = at + new Vector3(0.18f, 0.72f, 0.41f);
         }
 
         /// <summary>The slots that take the body colour.</summary>
-        private static List<PaintTarget> PaintSlots(Transform car)
+        private static List<PaintTarget> PaintSlots(Transform car, CarFile file)
         {
             var list = new List<PaintTarget>();
             foreach (var r in car.GetComponentsInChildren<MeshRenderer>(true))
             {
-                var n = CarModel.File.Find(r.gameObject.name);
+                var n = file.Find(r.gameObject.name);
                 if (n == null) continue;
                 for (int i = 0; i < n.Subs.Count; i++)
                     if (n.Subs[i].Mat == "paint") list.Add(new PaintTarget(r, i, false));
@@ -306,7 +317,7 @@ namespace RX7FD
                     var donor = Il2CppScheduleOne.DevUtilities.NetworkSingleton<VehicleManager>.Instance.GetVehiclePrefab("shitbox");
                     var table = donor._localizedName.TableReference;
                     var strings = LocalizationSettings.StringDatabase.GetTable(table);
-                    if (strings.GetEntry(p.VehicleCode) == null) strings.AddEntry(p.VehicleCode, Name);
+                    if (strings.GetEntry(p.VehicleCode) == null) strings.AddEntry(p.VehicleCode, NameOf(p.VehicleCode));
                     p._localizedName = new LocalizedString { TableReference = table, TableEntryReference = p.VehicleCode };
                 }
             }
@@ -316,14 +327,17 @@ namespace RX7FD
         /// <summary>Every language has a text table of its own, so the name goes into the new one when the player changes it.</summary>
         internal static void KeepName() { if (LocalizationSettings.SelectedLocale != _named) NameIt(); }
 
-        /// <summary>Puts the car on Jeremy's list. True once it is there.</summary>
+        /// <summary>Puts both cars on Jeremy's list. True once they are there.</summary>
         internal static bool ListAtDealer()
         {
             var talk = Object.FindObjectOfType<DialogueHandler_VehicleSalesman>(true);
             if (talk == null || talk.Salesman == null) return false;
-            bool there = false;
-            foreach (var l in talk.Salesman.Listings) there |= l.vehicleCode == Code;
-            if (!there) talk.Salesman.Listings.Add(new Jeremy.DealershipListing { vehicleCode = Code });
+            foreach (string code in Codes)
+            {
+                bool there = false;
+                foreach (var l in talk.Salesman.Listings) there |= l.vehicleCode == code;
+                if (!there) talk.Salesman.Listings.Add(new Jeremy.DealershipListing { vehicleCode = code });
+            }
             Core.Log.Msg("Jeremy sells the RX-7 FD now.");
             return true;
         }

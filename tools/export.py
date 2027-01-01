@@ -51,7 +51,7 @@ def write(path, objects, textures, base=None):
     out.append(struct.pack("<i", len(used)))
     for name in used:
         m = bpy.data.materials[name]
-        out += [_s(name), _s(m.get("texture", "")), struct.pack("<7f", *map(_srgb, m.diffuse_color[:3]), m.diffuse_color[3], m.get("metallic", 0.0), m.get("smoothness", 0.4), m.get("emission", 0.0))]
+        out.append(_s(name) + _s(m.get("texture", "")) + struct.pack("<7f", *map(_srgb, m.diffuse_color[:3]), m.diffuse_color[3], m.get("metallic", 0.0), m.get("smoothness", 0.4), m.get("emission", 0.0)))
     names, head, made = [o.name for o in objects], out, []
     for o, verts, subs in parts:
         out = []
@@ -68,6 +68,8 @@ def write(path, objects, textures, base=None):
         made.append(b"".join(out))
     if base:
         old = open(base, "rb").read()
-        head, made = [b"RX7F", struct.pack("<3i", 1, 0, 0)], [m for m in made if m not in old]
+        new = [(n, p) for n, p in textures.items() if _s(n) + struct.pack("<i", len(open(p, "rb").read())) not in old]; mats = [m for m in head[-len(used):] if m not in old]
+        head = [b"RX7F", struct.pack("<2i", 1, len(new))] + [_s(n) + struct.pack("<i", len(open(p, "rb").read())) + open(p, "rb").read() for n, p in new] + [struct.pack("<i", len(mats))] + mats
+        made = [m for m in made if m not in old]
     open(path, "wb").write(b"".join(head + [struct.pack("<i", len(made))] + made))
     print("wrote %s: %d of %d nodes, %d triangles" % (path, len(made), len(parts), sum(len(i) // 3 for _, _, s in parts for i in s.values())))

@@ -57,7 +57,7 @@ namespace RX7FD
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void SellInSubmenu()
         {
-            DealerSubmenu.DealerApi.AddVehicle(CarType.Code);
+            foreach (string code in CarType.Codes) DealerSubmenu.DealerApi.AddVehicle(code);
             Log.Msg("The RX-7 FD is in Dealer Submenu's menu at Jeremy's.");
         }
 

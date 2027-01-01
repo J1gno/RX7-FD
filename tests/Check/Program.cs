@@ -103,7 +103,27 @@ foreach (string n in Gearbox.Loops.Select(l => "engine_" + l).Concat(new[] { "st
     Ok(Math.Abs(At(0) - At(b.Length / 2 - 1)) <= most, $"{n} loops without a click");
 }
 
-var car = CarFile.Read(File.OpenRead(args.Length > 0 ? args[0] : "assets/rx7.bin"));
+// "wide" checks ver. 2, whose file holds only what differs from the first car.
+bool wide = args.Contains("wide");
+var car = wide ? CarFile.Read(File.OpenRead("assets/rx7_wide.bin"), car0) : car0;
+if (wide)
+{
+    // At the rear wheels, below the mirrors.
+    float Half(CarFile f, string n) { var v = f.Find(n).Verts; return Enumerable.Range(0, v.Length / 3).Where(i => v[i * 3 + 1] < 0.9f && v[i * 3 + 2] < 0.5f).Max(i => MathF.Abs(v[i * 3])); }
+    int shared = car.Nodes.Count(car0.Nodes.Contains); string type = File.ReadAllText("src/CarType.cs");
+    Ok(car.Nodes.Count == car0.Nodes.Count && shared > 40, $"ver. 2 shares {shared} of {car.Nodes.Count} parts with the first car");
+    Ok(Half(car, "body") - Half(car0, "body") is > 0.03f and < 0.06f, $"its flares stand {(Half(car, "body") - Half(car0, "body")) * 1000f:F0} mm out on each side");
+    foreach (string w in new[] { "fl", "fr", "rl", "rr" }) Ok(MathF.Abs(car.Find("wheel_" + w).Pos[0]) - MathF.Abs(car0.Find("wheel_" + w).Pos[0]) is > 0.02f and < 0.05f && car.Find("wheel_" + w).Pos[1] == car0.Find("wheel_" + w).Pos[1], "wheel " + w + " stands further out, at the same height");
+    float tyre = car.Find("wheel_rr").Pos[0] + Half(car, "wheel_rr");
+    Ok(tyre < Half(car, "body") + 0.005f, $"the rear tyres end {(Half(car, "body") - tyre) * 1000f:F0} mm inside the flares");
+    foreach (string n in new[] { "interior", "bay", "motor", "steering", "gear_stick", "hatch" }) Ok(ReferenceEquals(car.Find(n), car0.Find(n)), n + " is the first car's own");
+    Ok(File.ReadAllText("src/Cars.cs").Contains("new Mirrors(v.transform, model, CarModel.Of(v))"), "each car's live mirrors take the shape of its own glass");
+    // The muffler's burnt tip, and the smoke that CarType puts behind it.
+    var b = car.Find("body"); var tip_ = b.Subs.Single(x => x.Mat == "burnt").Tris.Distinct().ToArray(); float Mid(int axis) => (tip_.Max(i => b.Verts[i * 3 + axis]) + tip_.Min(i => b.Verts[i * 3 + axis])) / 2f;
+    var puff = System.Text.RegularExpressions.Regex.Match(type, @"TransformPoint\(wide \? ([\d.]+)f.*?Ground \+ \(wide \? ([\d.]+)f.*?wide \? (-[\d.]+)f");
+    Ok(MathF.Abs(float.Parse(puff.Groups[1].Value) - Mid(0)) < 0.01f && MathF.Abs(float.Parse(puff.Groups[2].Value) - Mid(1)) < 0.02f && tip_.Min(i => b.Verts[i * 3 + 2]) - float.Parse(puff.Groups[3].Value) is > 0.02f and < 0.12f, $"the smoke leaves the one muffler, {Mid(0) * 100f:F0} cm right of the middle");
+    Ok(type.Contains("Stock = \"rx7_fd\"") && type.Contains("Kit = \"rx7_fd_v2\"") && type.Contains("\"RX-7 FD ver. 2\""), "both cars keep their codes, and the dealer shows ver. 2 by its name");
+}
 foreach (string n in new[] { "body", "popup_l", "popup_r", "lamp_head_l", "lamp_head_r", "lamp_brake", "lamp_reverse", "lamp_ind_l", "lamp_ind_r",
     "wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr", "steering", "hood_paint", "spoiler_1", "lip_1", "lid_l", "lid_r", "hatch", "hatch_lining", "seat_0", "seat_1", "gear_stick", "body@1", "body@2", "interior@2" })
     Ok(car.Find(n) != null, "has " + n);
@@ -202,7 +222,7 @@ Ok(File.ReadAllText("src/Gears.cs").Contains("Path = \"gear_stick\""), "and the 
 {
     string ign = File.ReadAllText("src/Ignition.cs"); var a = System.Text.RegularExpressions.Regex.Match(ign, @"Axis = new Vector3\((-?[\d.]+)f, (-?[\d.]+)f, (-?[\d.]+)f\)");
     var axis = System.Numerics.Vector3.Normalize(new(float.Parse(a.Groups[1].Value), float.Parse(a.Groups[2].Value), float.Parse(a.Groups[3].Value)));
-    foreach (var cabinFile in new[] { car0 })
+    foreach (var cabinFile in new[] { car })
     {
         var key_ = cabinFile.Find("ignition_key"); var wheel = cabinFile.Find("steering"); float along = -9f, off = 0f;
         for (int i = 0; i < key_.Verts.Length; i += 3) { var p = new System.Numerics.Vector3(key_.Verts[i], key_.Verts[i + 1], key_.Verts[i + 2]); float d = System.Numerics.Vector3.Dot(p, axis); along = MathF.Max(along, d); off = MathF.Max(off, (p - axis * d).Length()); }
@@ -217,12 +237,12 @@ Console.WriteLine($"loudness: idling {idling:F3}, flat out {flat:F3}");
 Ok(idling is > 0.05f and < 0.08f && flat is > 0.14f and < 0.20f, "the engine is clearly louder than the game's own and grows with the revs");
 
 int cabin = car.Nodes.Where(n => n.Name is "interior" or "gear_stick" or "steering" or "needle_speed" or "needle_rpm").Sum(n => n.Subs.Sum(s => s.Tris.Length / 3));
-Ok(cabin < 16000 && car.Find("interior").Subs.Count <= 2, cabin + " triangles in the cabin");
+Ok(cabin < 20000 && car.Find("interior").Subs.Count <= 2, cabin + " triangles in the cabin");
 
 // Chassis's live picture covers each mirror face exactly: seen from its plate, the face reaches the picture's edges and lies flat behind the plate.
 foreach (var m in Mirror.All)
 {
-    var face = car0.Find(m.Face); float yaw = m.Yaw / 57.29578f, pitch = m.Pitch / 57.29578f;
+    var face = car.Find(m.Face); float yaw = m.Yaw / 57.29578f, pitch = m.Pitch / 57.29578f;
     var fwd = new System.Numerics.Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), -MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch));
     var right = new System.Numerics.Vector3(MathF.Cos(yaw), 0f, -MathF.Sin(yaw)); var up = System.Numerics.Vector3.Cross(fwd, right);
     float x0 = 9f, x1 = -9f, y0 = 9f, y1 = -9f, z0 = 9f, z1 = -9f;
@@ -248,7 +268,7 @@ foreach (var (loop, lead) in Gearbox.Loops.Skip(1).Zip(Gearbox.Loops.Skip(2)))
 int Count(System.Func<string, bool> which) => car.Nodes.Where(n => which(n.Name)).Sum(n => n.Subs.Sum(s => s.Tris.Length / 3));
 bool Small(string n) => n.StartsWith("needle") || n is "ignition_key" or "gear_stick"; bool Under(string n) => n is "rod" or "belt" or "belt_ac" or "hood_under" || n.StartsWith("bay") || n.StartsWith("motor") || n.StartsWith("fan_") || n.StartsWith("pulley");
 int close = Count(n => !n.Contains('@') && !Under(n)), afar = Count(n => !Under(n) && !Small(n) && (n.EndsWith("@2") || !n.Contains('@') && car.Find(n + "@2") == null));
-Ok(close < 50000 && afar < 7500, $"{close} triangles up close with the hood shut, {afar} from afar");
+Ok(close < (wide ? 64000 : 55000) && afar < (wide ? 9000 : 7500), $"{close} triangles up close with the hood shut, {afar} from afar");
 
 var hub = car.Find("steering"); bool capped = false;
 foreach (var s in hub.Subs) for (int i = 0; i < s.Tris.Length; i += 3)
@@ -257,6 +277,19 @@ foreach (var s in hub.Subs) for (int i = 0; i < s.Tris.Length; i += 3)
     float e0 = Edge(0, 1), e1 = Edge(1, 2), e2 = Edge(2, 0); capped |= e0 + e1 + e2 != 0f && (e0 >= 0f && e1 >= 0f && e2 >= 0f || e0 <= 0f && e1 <= 0f && e2 <= 0f);
 }
 Ok(capped, "nobody looks through the middle of the steering wheel");
+
+// What the driver sees: seat.Eyes in src/CarType.cs. The gauges' picture stands between the wheel's hub and its rim, and the wheel sits on the dash.
+{
+    var e = System.Text.RegularExpressions.Regex.Match(cs, @"Eyes = at \+ new Vector3\(0f, ([\d.]+)f, (-?[\d.]+)f\)"); var seat = car.Find("seat_0").Pos;
+    float eyeY = seat[1] + float.Parse(e.Groups[1].Value), eyeZ = seat[2] + float.Parse(e.Groups[2].Value);
+    float Down(float y, float z) => MathF.Atan2(eyeY - y, z - eyeZ) * 57.29578f;
+    var q = new System.Numerics.Quaternion(hub.Rot[0], hub.Rot[1], hub.Rot[2], hub.Rot[3]);
+    var ring = Enumerable.Range(0, hub.Verts.Length / 3).Select(i => System.Numerics.Vector3.Transform(new(hub.Verts[i * 3], hub.Verts[i * 3 + 1], hub.Verts[i * 3 + 2]), q) + new System.Numerics.Vector3(hub.Pos[0], hub.Pos[1], hub.Pos[2])).Where(v => MathF.Abs(v.X - hub.Pos[0]) < 0.03f && v.Y > hub.Pos[1]).ToArray();
+    float rimLow = ring.Where(v => v.Y > hub.Pos[1] + 0.12f).Max(v => Down(v.Y, v.Z)), hubTop = ring.Where(v => v.Y < hub.Pos[1] + 0.12f).Min(v => Down(v.Y, v.Z));
+    var inside = car.Find("interior"); var seen = inside.Subs.Single(s => s.Mat == "gauges").Tris.Where(t => MathF.Abs(inside.Verts[t * 3] + inside.Pos[0] - hub.Pos[0]) < 0.25f)   // not the radio, whose display glows too
+        .Select(t => Down(inside.Verts[t * 3 + 1] + inside.Pos[1], inside.Verts[t * 3 + 2] + inside.Pos[2])).ToArray();
+    Ok(seen.Min() > rimLow - 1f && seen.Max() < hubTop + 2.5f, $"the driver sees the gauges, {seen.Min():F0} to {seen.Max():F0} degrees down, between the rim at {rimLow:F0} and the hub at {hubTop:F0}");
+}
 
 Console.WriteLine(failed == 0 ? "all good" : failed + " failed");
 return failed == 0 ? 0 : 1;

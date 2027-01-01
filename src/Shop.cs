@@ -21,12 +21,12 @@ namespace RX7FD
         internal static void Register()
         {
             Trunk();
-            Join("looks", _ => new[]
+            Join("looks", v => new[]
             {
                 Part("Spoiler", "rx7fd_spoiler_none", "Stock", StockText, 0, Options.Spoiler, "", Rear),
-                Part("Spoiler", "rx7fd_spoiler_wing", "Wing", "A wing on two stands.", 1200, Options.Spoiler, "1", Rear),
+                Part("Spoiler", "rx7fd_spoiler_wing", CarType.IsWide(v) ? "GT Wing" : "Wing", CarType.IsWide(v) ? "A carbon wing on two stays." : "A wing on two stands.", 1200, Options.Spoiler, "1", Rear),
                 Part("Front Lip", "rx7fd_lip_none", "Stock", StockText, 0, Options.Lip, "", Front),
-                Part("Front Lip", "rx7fd_lip_front", "Splitter", "A splitter under the bumper.", 400, Options.Lip, "1", Front),
+                Part("Front Lip", "rx7fd_lip_front", "Splitter", CarType.IsWide(v) ? "A carbon splitter with riveted skirts." : "A splitter under the bumper.", 400, Options.Lip, "1", Front),
             });
         }
 
@@ -39,8 +39,8 @@ namespace RX7FD
             var stock = AccessTools.Field(typeof(BodyshopApi).Assembly.GetType("MarcosBodyshop.Builtin.Trunk"), "Stock")?.GetValue(null) as Dictionary<string, int>;
             var c = BodyshopApi.Category("trunk");
             if (stock == null || c == null) { Core.Log.Warning("Marco's Bodyshop changed its trunk upgrades; the RX-7 goes without them."); return; }
-            stock[CarType.Code] = CarType.TrunkSlots;
-            foreach (string id in TrunkParts) if (ChassisApi.TuningPartById(id) is { } p) p.Fits[CarType.Code] = new PartFit();
+            foreach (string code in CarType.Codes) stock[code] = CarType.TrunkSlots;
+            foreach (string id in TrunkParts) if (ChassisApi.TuningPartById(id) is { } p) foreach (string code in CarType.Codes) p.Fits[code] = new PartFit();
             var own = c.Entries;
             c.Entries = v => !CarType.Is(v) ? own(v) : own(v).Select(e =>
             {
@@ -70,7 +70,7 @@ namespace RX7FD
             => new()
         {
             Id = id, Group = group, Label = label, Text = text, Price = price, Camera = camera,
-            Installed = v => (ChassisApi.GetTuning(v, key) ?? "") == value,
+            Installed = v => (ChassisApi.GetTuning(v, key) is null or "0" ? "" : ChassisApi.GetTuning(v, key)) == value,   // "0": a ver. 2 whose wing came off before it was sold on its own
             Preview = v => ChassisApi.PreviewTuning(v, key, value),
             EndPreview = v => ChassisApi.EndPreview(v, key),
             Apply = v => ChassisApi.SetTuning(v, key, value) ? null : "The garage could not fit it.",

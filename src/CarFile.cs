@@ -29,11 +29,13 @@ namespace RX7FD
 
         internal Node Find(string name) => Nodes.Find(n => n.Name == name);
 
-        internal static CarFile Read(Stream s)
+        /// <summary>With <paramref name="like"/>, the file holds only the parts in which this car differs from that one.</summary>
+        internal static CarFile Read(Stream s, CarFile like = null)
         {
             using var r = new BinaryReader(s, Encoding.UTF8);
             if (new string(r.ReadChars(4)) != "RX7F" || r.ReadInt32() != 1) throw new InvalidDataException("not an rx7.bin of version 1");
             var f = new CarFile();
+            if (like != null) { foreach (var t in like.Textures) f.Textures.Add(t.Key, t.Value); f.Mats.AddRange(like.Mats); f.Nodes.AddRange(like.Nodes); }
             for (int n = r.ReadInt32(); n > 0; n--) { string name = Str(r); f.Textures[name] = r.ReadBytes(r.ReadInt32()); }
             for (int n = r.ReadInt32(); n > 0; n--)
                 f.Mats.Add(new Mat
@@ -54,7 +56,10 @@ namespace RX7FD
                     Buffer.BlockCopy(r.ReadBytes(tris.Length * 4), 0, tris, 0, tris.Length * 4);
                     node.Subs.Add((mat, tris));
                 }
-                f.Nodes.Add(node);
+                if (like == null) { f.Nodes.Add(node); continue; }
+                int at = f.Nodes.FindIndex(o => o.Name == node.Name);
+                if (at < 0) throw new InvalidDataException(node.Name + " is not a part of the other car");
+                f.Nodes[at] = node;
             }
             return f;
         }

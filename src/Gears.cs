@@ -38,7 +38,7 @@ namespace RX7FD
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void Set()
         {
-            ChassisApi.SetTransmission(CarType.Code, new TransmissionProfile
+            foreach (string code in CarType.Codes) ChassisApi.SetTransmission(code, new TransmissionProfile
             {
                 Ratios = Gearbox.Ratios, ReverseRatio = 3.288f, IdleRpm = Gearbox.Idle, RedlineRpm = Gearbox.Limit,
                 Lever = new LeverProfile { Path = "gear_stick" },

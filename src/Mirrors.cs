@@ -14,10 +14,11 @@ namespace RX7FD
         private readonly Transform _car, _model;
         private readonly Transform[] _plates = new Transform[Mirror.All.Length];
         private readonly MeshFilter[] _glass = new MeshFilter[Mirror.All.Length];
-        private static readonly Mesh[] _shapes = new Mesh[Mirror.All.Length];
+        private static readonly System.Collections.Generic.Dictionary<(CarFile, int), Mesh> _shapes = new();   // the two cars' mirrors differ
+        private readonly CarFile _file;
         private float _next;
 
-        internal Mirrors(Transform car, Transform model) { _car = car; _model = model; }
+        internal Mirrors(Transform car, Transform model, CarFile file) { _car = car; _model = model; _file = file; }
 
         /// <summary>The plate Chassis finds by its name, as on the game's own cars.</summary>
         internal static KitPart Plate(int i)
@@ -41,8 +42,8 @@ namespace RX7FD
                 var glass = _plates[i].Find(Mirror.All[i].Plate + "Glass");
                 if (glass == null) continue;
                 _glass[i] = glass.GetComponent<MeshFilter>();
-                if (_shapes[i] == null) _shapes[i] = Shape(i);
-                _glass[i].sharedMesh = _shapes[i];
+                if (!_shapes.TryGetValue((_file, i), out var shape) || shape == null) _shapes[(_file, i)] = shape = Shape(i);
+                _glass[i].sharedMesh = shape;
             }
         }
 
@@ -56,7 +57,7 @@ namespace RX7FD
         private Mesh Shape(int i)
         {
             var m = Mirror.All[i];
-            var node = CarModel.File.Find(m.Face);
+            var node = _file.Find(m.Face);
             var face = _model.Find(m.Face);
             int count = node.Verts.Length / 3;
             var v = new Il2CppStructArray<Vector3>(count);

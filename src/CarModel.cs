@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
+using Il2CppScheduleOne.Vehicles;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -13,6 +14,9 @@ namespace RX7FD
     {
         internal const string Root = "RX7";
         internal static CarFile File { get; private set; }
+        /// <summary>Ver. 2, with the wide-body kit: all of its parts, of which most are the first car's own.</summary>
+        internal static CarFile Wide { get; private set; }
+        internal static CarFile Of(LandVehicle v) => CarType.IsWide(v) ? Wide : File;
 
         private static readonly Dictionary<string, Material> _mats = new();
 
@@ -26,17 +30,19 @@ namespace RX7FD
         {
             using var s = Resource("rx7.bin");
             File = CarFile.Read(s);
+            using var w = Resource("rx7_wide.bin");
+            Wide = CarFile.Read(w, File);
         }
 
-        /// <summary>Builds the model below <paramref name="parent"/>. Every car shares meshes and materials.</summary>
-        internal static Dictionary<string, Transform> Build(Transform parent, int layer, Material donor)
+        /// <summary>Builds the model below <paramref name="parent"/>. Every car shares meshes and materials, and ver. 2 what it has in common with the first.</summary>
+        internal static Dictionary<string, Transform> Build(CarFile file, Transform parent, int layer, Material donor)
         {
             if (_mats.Count == 0) Materials(donor);
-            var made = new Transform[File.Nodes.Count];
+            var made = new Transform[file.Nodes.Count];
             var byName = new Dictionary<string, Transform>();
             for (int i = 0; i < made.Length; i++)
             {
-                var n = File.Nodes[i];
+                var n = file.Nodes[i];
                 var go = new GameObject(n.Name) { layer = layer };
                 var t = go.transform;
                 t.SetParent(n.Parent < 0 ? parent : made[n.Parent], false);
@@ -56,7 +62,7 @@ namespace RX7FD
         private static void Materials(Material donor)
         {
             var textures = new Dictionary<string, Texture2D>();
-            foreach (var t in File.Textures)
+            foreach (var t in Wide.Textures)
             {
                 var tex = Keep(new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = t.Key, wrapMode = TextureWrapMode.Repeat });
                 ImageConversion.LoadImage(tex, new Il2CppStructArray<byte>(t.Value), false);
@@ -64,7 +70,7 @@ namespace RX7FD
                 tex.Apply(false, true);
                 textures[t.Key] = tex;
             }
-            foreach (var m in File.Mats)
+            foreach (var m in Wide.Mats)
             {
                 var mat = Keep(new Material(donor) { name = m.Name });
                 var c = new Color(m.R, m.G, m.B, m.A);

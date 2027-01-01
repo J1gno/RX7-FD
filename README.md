@@ -4,7 +4,8 @@
 
 # RX-7 FD
 
-[![Download](https://img.shields.io/github/v/release/J1gno/RX7-FD?label=Download&color=f0a030)](https://github.com/J1gno/RX7-FD/releases/latest)
+[![Download](https://img.shields.io/github/v/release/J1gno/RX7-FD?include_prereleases&label=Download&color=f0a030)](https://github.com/J1gno/RX7-FD/releases)
+![Status: beta](https://img.shields.io/badge/Status-beta-e05d44)
 [![Code license: GPL v3](https://img.shields.io/badge/Code%20license-GPLv3-blue.svg)](#license)
 ![Author: J1gno](https://img.shields.io/badge/Author-J1gno-58c4ff)
 ![Game: Schedule I](https://img.shields.io/badge/Game-Schedule%20I%20(IL2CPP)-2fc4b2)
@@ -12,23 +13,28 @@
 
 *Two rotors, two turbos, no pistons.*
 
-A drivable RX-7 FD for **Schedule I**. Deliver in it, drift it, and make it yours. Jeremy sells it for **$30,000**. It works alone or next to the [AE86 Trueno](https://github.com/J1gno/AE86-Trueno).
+Two drivable RX-7 FDs for **Schedule I**. Deliver in them, drift them, and make them yours. Jeremy sells the **RX-7 FD** for **$30,000**
+and the wide-body **RX-7 FD ver. 2** for **$38,000**. The mod works alone or next to the [AE86 Trueno](https://github.com/J1gno/AE86-Trueno).
+
+> [!NOTE]
+> **This mod is in beta.** Expect some rough edges, and back up your save first. Found a bug? [Open an issue](https://github.com/J1gno/RX7-FD/issues).
 
 ---
 
 ## What you get
 
+- **Two cars:** the stock RX-7 FD, and ver. 2 with an RE Amemiya style wide body, a carbon hood and its own mirrors, rims and exhaust
 - **Two ways to drive:** casual mode is smooth and easy to park, drift mode lets the back end go
 - **Quicker than the AE86**
 - **Five gears:** let the automatic shift, or shift by hand and watch the driver's hand move the lever
-- **Pop-up headlights** that rise and fold away, plus brake, reverse and indicator lamps
+- **Pop-up headlights** that rise and fold away (ver. 2 has fixed ones), plus brake, reverse and indicator lamps
 - **A full interior:** two seats, right-hand drive like the real car, a wheel that turns, and a working speedometer and rev counter
 - **Side mirrors that work.** Chassis's Mirrors setting turns them on or off
 - **A trunk that opens** and shows what's inside
 - **A key in the ignition:** turn it to start or stop the engine. Get out with the key on and the engine keeps running
 - **A hood that opens** on a detailed twin-turbo rotary engine with turning belts, pulleys and fans. The hood closes when you drive off
 - **Real FD3S sounds:** engine, starter and engine stop, cut from recordings of the car
-- **Easy on your PC:** about 48,000 triangles up close, 54,000 more only while the hood is open, and simpler versions further away
+- **Easy on your PC:** about 55,000 triangles up close (63,000 for ver. 2), 54,000 more only while the hood is open, and simpler versions further away
 
 ## Gallery
 
@@ -39,6 +45,7 @@ A drivable RX-7 FD for **Schedule I**. Deliver in it, drift it, and make it your
 | ![Driver's view](release/images/6-inside.jpg) | ![Dash and gauges](release/images/7-dash.jpg) |
 | ![Pop-up headlights](release/images/4-popups.jpg) | ![Trunk open](release/images/8-trunk.jpg) |
 | ![At night](release/images/9-night.jpg) | ![With the wing](release/images/3-wing.jpg) |
+| ![Ver. 2 with wing and splitter](release/images/13-ver2-front.jpg) | ![Ver. 2, rear](release/images/14-ver2-rear.jpg) |
 
 ## Installation
 
@@ -54,9 +61,9 @@ A drivable RX-7 FD for **Schedule I**. Deliver in it, drift it, and make it your
    | *Optional:* [Sideload](https://www.nexusmods.com/schedule1/mods/2360), needed by the Bodyshop | 1.37.0 or newer |
    | *Optional:* [Dealer Submenu](https://www.nexusmods.com/schedule1/mods/3624), gives modded cars their own menu at Jeremy's | 1.0.0 or newer |
 
-2. Download the zip from the [latest release](https://github.com/J1gno/RX7-FD/releases/latest).
+2. Download the zip from the [releases page](https://github.com/J1gno/RX7-FD/releases).
 3. Put `RX7FD.dll` in the game's `Mods` folder.
-4. Start the game and visit Jeremy. With Dealer Submenu, the RX-7 FD is under **Modded vehicles**.
+4. Start the game and visit Jeremy. With Dealer Submenu, both cars are under **Modded vehicles**.
 
 > [!WARNING]
 > Back up your save before you remove the mod. Without it the game can't load your RX-7 or what's in its trunk.
@@ -83,9 +90,9 @@ The drift key can be changed in `UserData\MelonPreferences.cfg`, under `RX7FD`. 
   <img src="release/images/10-stock.jpg" alt="The RX-7 FD in plain white, as Jeremy sells it" width="70%" />
 </p>
 
-The car comes in plain white. With Marco's Bodyshop installed, everything is in Marco's own menus:
+Both cars come in plain white, without a wing and a splitter. With Marco's Bodyshop installed, everything is in Marco's own menus:
 
-- **Lights & Looks:** a wing ($1,200) and a front splitter ($400)
+- **Lights & Looks:** a wing ($1,200) and a front splitter ($400). Ver. 2 has its own carbon ones
 - Paint, rim colour, window tint, trunk upgrades and performance upgrades
 
 Performance upgrades change how the car drives, never how it looks.
@@ -103,6 +110,7 @@ Performance upgrades change how the car drives, never how it looks.
 
 ```
 dotnet run --project tests/Check
+dotnet run --project tests/Check -- wide
 dotnet build RX7FD.csproj -c Release
 ```
 
@@ -113,10 +121,11 @@ The car and its sounds are already in `assets/`. To make them again:
 
 ```
 blender -b --factory-startup -P tools/prepare.py -- assets/rx7.bin
+blender -b --factory-startup -P tools/prepare.py -- assets/rx7_wide.bin --wide
 blender -b --factory-startup -P tools/clips.py
 ```
 
-`tools/clips.py` reads the original recordings from a `sounds/` folder, which is not included here.
+Build `rx7.bin` first: `rx7_wide.bin` only stores what is different on ver. 2. `tools/clips.py` reads the original recordings from a `sounds/` folder, which is not included here.
 
 </details>
 
@@ -125,6 +134,7 @@ blender -b --factory-startup -P tools/clips.py
 - **Car model:** based on [Mazda RX-7](https://sketchfab.com/3d-models/mazda-rx-7-600f981cd5974bf5be71b488c3cacc43)
   by **Jiaxing**, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: scaled, split into moving parts,
   badges and rough cabin removed, new interior, engine bay and engine, pop-ups, lamps, hood and trunk rebuilt, wing and front splitter, simpler versions for distance.
+  Ver. 2 is the same car with a wide body, hood, mirrors, rims, exhaust, wing and splitter modelled for this mod.
 - **Engine, starter and engine stop:** from FD3S recordings supplied by J1gno. Who recorded them is not known yet, and the clips state no licence;
   all rights belong to their owners. Is one of them yours? [Open an issue](https://github.com/J1gno/RX7-FD/issues) to be credited or to have it removed.
   Changes: cut, evened out in speed and loudness, looped.
@@ -139,9 +149,9 @@ The code in `src/`, `tools/` and `tests/` is licensed under the [GNU GPL v3.0](L
 
 **The GPL does not cover the car model or the sounds:**
 
-- **Car model** (`assets/rx7.bin`, `assets/source/`): based on Jiaxing's model, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- **Car model** (`assets/rx7.bin`, `assets/rx7_wide.bin`, `assets/source/`): based on Jiaxing's model, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - **Engine sounds** (`assets/engine_*.pcm`, `start.pcm`, `stop.pcm`): belong to their owners, and no license is given for them here
 
 The same goes for the copies of them inside `RX7FD.dll`.
 
-Fan-made. Not affiliated with or endorsed by Mazda or TVGS.
+Fan-made. Not affiliated with or endorsed by Mazda, RE Amemiya or TVGS.
