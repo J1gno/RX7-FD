@@ -33,7 +33,7 @@ and the wide-body **RX-7 FD ver. 2** for **$38,000**. The mod works alone or nex
 - **A trunk that opens** and shows what's inside
 - **A key in the ignition:** turn it to start or stop the engine. Get out with the key on and the engine keeps running
 - **A hood that opens** on a detailed twin-turbo rotary engine with turning belts, pulleys and fans. The hood closes when you drive off
-- **Real FD3S sounds:** engine, starter and engine stop, cut from recordings of the car
+- **FD3S sounds from Initial D:** engine, starter and engine stop
 - **Easy on your PC:** about 55,000 triangles up close (63,000 for ver. 2), 54,000 more only while the hood is open, and simpler versions further away
 
 ## Gallery
@@ -135,8 +135,9 @@ Build `rx7.bin` first: `rx7_wide.bin` only stores what is different on ver. 2. `
   by **Jiaxing**, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: scaled, split into moving parts,
   badges and rough cabin removed, new interior, engine bay and engine, pop-ups, lamps, hood and trunk rebuilt, wing and front splitter, simpler versions for distance.
   Ver. 2 is the same car with a wide body, hood, mirrors, rims, exhaust, wing and splitter modelled for this mod.
-- **Engine, starter and engine stop:** from FD3S recordings supplied by J1gno. Who recorded them is not known yet, and the clips state no licence;
-  all rights belong to their owners. Is one of them yours? [Open an issue](https://github.com/J1gno/RX7-FD/issues) to be credited or to have it removed.
+- **Engine, starter and engine stop:** from the **Initial D Collectors Disc** (1999, developed by Nest, published by Saibunkan Publishing and Pastel),
+  based on the anime **Initial D**, after the manga by **Shuichi Shigeno** (Kodansha). All rights belong to their owners, and the clips state no licence.
+  They were uploaded to the [Initial D Wiki](https://initiald.fandom.com/wiki/Keisuke_Takahashi%27s_Mazda_RX-7) by **MrGuardrail**.
   Changes: cut, evened out in speed and loudness, looped.
 - **DooDesch** for Chassis, Marco's Bodyshop and Sideload.
 - **ifBars** for S1API (Forked), and **KaBooMa** for the original S1API.
@@ -154,4 +155,4 @@ The code in `src/`, `tools/` and `tests/` is licensed under the [GNU GPL v3.0](L
 
 The same goes for the copies of them inside `RX7FD.dll`.
 
-Fan-made. Not affiliated with or endorsed by Mazda, RE Amemiya or TVGS.
+Fan-made. Not affiliated with or endorsed by Mazda, RE Amemiya, the makers of Initial D, or TVGS.
