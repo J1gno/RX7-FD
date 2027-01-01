@@ -20,10 +20,11 @@
   <ItemGroup>
     <Compile Include="src\*.cs" />
     <EmbeddedResource Include="assets\*.bin" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="assets\icon.png" LogicalName="icon.png" />
     <EmbeddedResource Include="assets\*.pcm" LogicalName="%(Filename)%(Extension)" />
     <Reference Include="$(Melon)\MelonLoader.dll;$(Melon)\0Harmony.dll;$(Melon)\Il2CppInterop.Runtime.dll;$(Melon)\Il2CppInterop.Common.dll" Private="false" />
     <Reference Include="$(Il2Cpp)\Assembly-CSharp.dll;$(Il2Cpp)\Il2CppScheduleOne.Core.dll;$(Il2Cpp)\Il2Cppmscorlib.dll;$(Il2Cpp)\Il2CppFishNet.Runtime.dll;$(Il2Cpp)\Unity.Localization.dll;$(Il2Cpp)\Unity.TextMeshPro.dll;$(Il2Cpp)\UnityEngine.UI.dll;$(Il2Cpp)\UnityEngine.UIModule.dll;$(Il2Cpp)\Unity.ResourceManager.dll" Private="false" />
     <Reference Include="$(Il2Cpp)\UnityEngine.CoreModule.dll;$(Il2Cpp)\UnityEngine.PhysicsModule.dll;$(Il2Cpp)\UnityEngine.VehiclesModule.dll;$(Il2Cpp)\UnityEngine.AudioModule.dll;$(Il2Cpp)\UnityEngine.InputLegacyModule.dll;$(Il2Cpp)\UnityEngine.ImageConversionModule.dll;$(Il2Cpp)\UnityEngine.TextRenderingModule.dll;$(Il2Cpp)\UnityEngine.ParticleSystemModule.dll" Private="false" />
-    <Reference Include="$(GameDir)\Mods\S1API.Il2Cpp.MelonLoader.dll;$(GameDir)\Mods\Chassis.dll;$(GameDir)\Mods\MarcosBodyshop.dll;$(GameDir)\Mods\DealerSubmenu.dll" Private="false" />
+    <Reference Include="$(GameDir)\Mods\S1API.Il2Cpp.MelonLoader.dll;$(GameDir)\Mods\Chassis.dll;$(GameDir)\Mods\MarcosBodyshop.dll;$(GameDir)\Mods\DealerSubmenu.dll;$(GameDir)\Plugins\ModManagerPlusCore.dll" Private="false" />
   </ItemGroup>
 </Project>

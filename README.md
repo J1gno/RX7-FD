@@ -59,6 +59,7 @@ and the wide-body **RX-7 FD ver. 2** for **$38,000**. The mod works alone or nex
    | [Chassis](https://www.nexusmods.com/schedule1/mods/2918) | 1.17.1 or newer |
    | *Optional:* [Marco's Bodyshop](https://www.nexusmods.com/schedule1/mods/2987), for customizing | 1.5.1 or newer |
    | *Optional:* [Sideload](https://www.nexusmods.com/schedule1/mods/2360), needed by the Bodyshop | 1.37.0 or newer |
+   | *Optional:* [ModManagerPlus](https://www.nexusmods.com/schedule1/mods/3416), to change the settings in the game | 1.6.0 or newer |
    | *Optional:* [Dealer Submenu](https://www.nexusmods.com/schedule1/mods/3624), gives modded cars their own menu at Jeremy's | 1.0.0 or newer |
 
 2. Download the zip from the [releases page](https://github.com/J1gno/RX7-FD/releases).
@@ -82,7 +83,7 @@ and the wide-body **RX-7 FD ver. 2** for **$38,000**. The mod works alone or nex
 To drift, hold the throttle and steer into the corner, then let go of the steering to straighten out.
 In manual, shift into R to go backwards: the forward key then drives backwards and the other one brakes.
 
-The drift key can be changed in `UserData\MelonPreferences.cfg`, under `RX7FD`. The ignition and gear keys belong to Chassis and are in the same file, under `Chassis`.
+The drift key can be changed in the game with ModManagerPlus, or in `UserData\MelonPreferences.cfg`, under `RX7FD`. The ignition and gear keys belong to Chassis and are in the same file, under `Chassis`.
 
 ## Customizing
 
@@ -114,7 +115,7 @@ dotnet run --project tests/Check -- wide
 dotnet build RX7FD.csproj -c Release
 ```
 
-You need the .NET 10 SDK and the game with MelonLoader, S1API, Chassis, Marco's Bodyshop and Dealer Submenu installed. If the game isn't in the
+You need the .NET 10 SDK and the game with MelonLoader, S1API, Chassis, Marco's Bodyshop, ModManagerPlus and Dealer Submenu installed. If the game isn't in the
 default Steam folder, add `-p:GameDir="<your Schedule I folder>"`.
 
 The car and its sounds are already in `assets/`. To make them again:
@@ -140,6 +141,7 @@ Build `rx7.bin` first: `rx7_wide.bin` only stores what is different on ver. 2. `
   They were uploaded to the [Initial D Wiki](https://initiald.fandom.com/wiki/Keisuke_Takahashi%27s_Mazda_RX-7) by **MrGuardrail**.
   Changes: cut, evened out in speed and loudness, looped.
 - **DooDesch** for Chassis, Marco's Bodyshop and Sideload.
+- **V4LEXL** for ModManagerPlus.
 - **ifBars** for S1API (Forked), and **KaBooMa** for the original S1API.
 
 This mod uses the APIs of those mods and includes none of their files.

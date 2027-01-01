@@ -11,7 +11,10 @@ using UnityEngine;
 [assembly: MelonInfo(typeof(RX7FD.Core), "RX-7 FD", "1.0.0", "J1gno")]
 [assembly: MelonGame("TVGS", "Schedule I")]
 [assembly: MelonAdditionalDependencies("Chassis", "S1API")]
-[assembly: MelonOptionalDependencies("MarcosBodyshop", "DealerSubmenu")]
+[assembly: MelonOptionalDependencies("MarcosBodyshop", "ModManagerPlusCore", "DealerSubmenu")]
+// ModManagerPlus reads these from the file, also while the mod is turned off.
+[assembly: System.Reflection.AssemblyMetadata("MMP.Description", RX7FD.Manager.About)]
+[assembly: System.Reflection.AssemblyMetadata("MMP.Icon", RX7FD.Manager.Icon)]
 
 namespace RX7FD
 {
@@ -48,10 +51,15 @@ namespace RX7FD
 
         public override void OnLateInitializeMelon()
         {
-            if (AppDomain.CurrentDomain.GetAssemblies().All(a => a.GetName().Name != "DealerSubmenu")) return;
-            try { SellInSubmenu(); }
-            catch (Exception e) { Log.Warning("Dealer Submenu did not take the car: " + e.Message); }
+            if (Installed("DealerSubmenu"))
+                try { SellInSubmenu(); }
+                catch (Exception e) { Log.Warning("Dealer Submenu did not take the car: " + e.Message); }
+            if (!Installed("ModManagerPlusCore")) return;
+            try { Manager.Register(); }
+            catch (Exception e) { Log.Warning("No page in ModManagerPlus: " + e.Message); }
         }
+
+        private static bool Installed(string name) => AppDomain.CurrentDomain.GetAssemblies().Any(a => a.GetName().Name == name);
 
         /// <summary>Dealer Submenu is optional, so its type stays in this method. Without it, ListAtDealer sells the car.</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
