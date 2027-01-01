@@ -1,7 +1,7 @@
 namespace RX7FD
 {
     /// <summary>
-    /// Where the model's three mirror faces are, in metres in the model's space; tools/prepare.py prints the numbers. Chassis draws its live
+    /// Where the model's two side mirror faces are, in metres in the model's space; tools/prepare.py prints the numbers. Chassis draws its live
     /// picture over the box around a face. No Unity types, so tests can compare it with the model.
     /// </summary>
     internal readonly struct Mirror
@@ -22,7 +22,8 @@ namespace RX7FD
         {
             new("Chassis_SideMirrorL", "glass_l", -0.9078f, 0.9639f, 0.1200f, 1.0f, -16.3f, 0.1978f, 0.1308f),
             new("Chassis_SideMirrorR", "glass_r", 0.9105f, 0.9639f, 0.1200f, 1.0f, 16.3f, 0.1978f, 0.1308f),
-            new("Chassis_RearMirror", "glass_rear", 0f, 1.1792f, 0.1232f, -5.7f, -22.4f, 0.2486f, 0.0715f),
+            // Not the inside mirror: Chassis draws the whole street once more for it, every frame it is in view, and that is always. The
+            // side mirrors take turns.
         };
     }
 }

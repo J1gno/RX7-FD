@@ -165,6 +165,9 @@ Ok(System.Text.RegularExpressions.Regex.Match(File.ReadAllText("tools/prepare.py
     Ok(worst > 0f, $"nothing under the closed hood pokes through it; the closest, on the {who}, is {worst * 1000f:F0} mm below");
     int Tris(string n) => car.Find(n).Subs.Sum(s => s.Tris.Length / 3);
     int bay = new[] { "bay", "motor", "belt", "belt_ac", "fan_l", "fan_r", "pulley_water", "pulley_crank", "pulley_alt", "pulley_ac", "rod", "hood_under" }.Sum(Tris);
+    // The paint has only an outside: without its inside the open hood is gone from the front, further away.
+    string skip = File.ReadAllLines("src/CarType.cs").Single(l => l.Contains("\"gear_stick\"") && l.Contains("continue"));
+    Ok(!skip.Contains("hood_under") && !skip.Contains("\"rod\""), "the open hood keeps its inside and its rod at every distance");
     Ok(bay < 60000 && Tris("bay@2") + Tris("motor@2") < 3000, bay + " triangles under the open hood, none while it is closed");
 }
 string dials = File.ReadAllText("tools/cabin.py");

@@ -35,7 +35,7 @@ namespace RX7FD
             {
                 if (_glass[i] != null) continue;
                 if (_plates[i] == null && (_plates[i] = Find(Mirror.All[i].Plate)) == null) { _next = Time.time + 2f; continue; }
-                // The inside mirror's housing is the model's own.
+                // The housing is the model's own.
                 var box = _plates[i].GetComponent<MeshRenderer>();
                 if (box != null) box.enabled = false;
                 var glass = _plates[i].Find(Mirror.All[i].Plate + "Glass");

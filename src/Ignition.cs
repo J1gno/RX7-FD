@@ -23,6 +23,7 @@ namespace RX7FD
         private float _angle;
         private readonly ParticleSystem[] _smoke;
         private readonly Collider[] _solid;
+        private readonly float _known = Time.time + 2f;
 
         /// <summary>The key is on, so the engine runs, with or without a driver.</summary>
         internal bool On { get; private set; }
@@ -51,7 +52,8 @@ namespace RX7FD
         internal void Tidy()
         {
             // Using the key once hands the engine over to it. It keeps the position it shows, so a running engine runs on.
-            if (InstanceFinder.IsServer && _v.IsPlayerOwned && ChassisApi.ControlValue(_v, Auto) > 0.5f) ChassisApi.UseControl(_v, Key, On ? 1f : 0f);
+            // Chassis lists a new car within a second; asked before that, it searches the whole world for it and the game freezes for a moment.
+            if (Time.time > _known && InstanceFinder.IsServer && _v.IsPlayerOwned && ChassisApi.ControlValue(_v, Auto) > 0.5f) ChassisApi.UseControl(_v, Key, On ? 1f : 0f);
             foreach (var p in _smoke)
                 if (p != null && p.isEmitting != On) { if (On) p.Play(); else p.Stop(); }
             // You walk with one body and carry a second, solid one that lies in whatever you stand on. It threw the parked car

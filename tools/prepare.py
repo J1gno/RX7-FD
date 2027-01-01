@@ -159,7 +159,7 @@ for k in (-1, 1):
     floor.append(o)
 # The fenders and pillar feet have only an outside: a black inside for them, seen over the ends of the dash.
 lining = dup(raw["p10_Car_paint"], "lining"); bm = bmesh.new(); bm.from_mesh(lining.data)
-def near_dash(f): c = f.calc_center_median(); return .52 < abs(c.x) < .92 and .12 < c.y < .78 and .66 < c.z < .87
+def near_dash(f): c = f.calc_center_median(); return .52 < abs(c.x) < .92 and .12 < c.y < .78 and .66 < c.z < .87 and (c.y > .40 or c.z < .71)   # the rest has the cabin's own lining
 bmesh.ops.delete(bm, geom=[f for f in bm.faces if not near_dash(f)], context="FACES"); bm.normal_update()
 for v in bm.verts: v.co -= v.normal * .003
 bmesh.ops.reverse_faces(bm, faces=bm.faces); bm.to_mesh(lining.data); bm.free(); paint(lining, "black"); print("LINING", sum(len(q.vertices) - 2 for q in lining.data.polygons)); floor.append(lining)
@@ -181,12 +181,13 @@ for src_ in ("Circle.008", "Circle.009", "Circle.010", "Circle.012"):
     nodes += [pivot(tyre, mid), pivot(rim, mid, tyre)]
 
 # ---- under the hood --------------------------------------------------------------------------------------------------------------
+def facing_up(o): o.data.flip_normals() if sum(q.normal.z for q in o.data.polygons) < 0 else None; return o
 OPEN = 50  # degrees the hood opens; Bay.HoodAngle in the mod
 hv = [v.co + HOOD_HINGE for v in hood.data.vertices]
 def edge_at(y): c = max((v for v in hv if abs(v.y - y) < .09 and v.x > 0), key=lambda v: v.x); return (y, min(c.x, .684), c.z)
 RIM = [edge_at(y) for y in (.50, .62, .76, .90, 1.04, 1.18, 1.32, 1.46)]
 under = dup(hood, "hood_under"); weld(under, 1e-3, 40); bm = bmesh.new(); bm.from_mesh(under.data); bmesh.ops.reverse_faces(bm, faces=bm.faces)
-for v in bm.verts: v.co.z -= .010
+for v in bm.verts: v.co.z -= 0 if v.is_boundary else .010  # paint and underside meet at the rim
 bm.to_mesh(under.data); bm.free(); paint(under, "black")
 lid_in = BVHTree.FromPolygons([v.co + HOOD_HINGE for v in under.data.vertices], [q.vertices for q in under.data.polygons])
 def below(x, y): return lid_in.ray_cast(Vector((x, y, 0)), Vector((0, 0, 1)))[0]
@@ -199,6 +200,26 @@ for path in [[(k * .60, .52 + i * .085) for i in range(11)] for k in (-1, 1)] + 
 under.parent = lid; under.location = (0, 0, 0); bpy.context.view_layer.update(); under = join("hood_under", [under] + ribs)
 lid_in = BVHTree.FromPolygons([v.co + HOOD_HINGE for v in under.data.vertices], [q.vertices for q in under.data.polygons])
 eng = bay.build(solid, block, lathe, join, RIM)
+# Panels that only show with the hood open, so they belong to the bay. First the wall from the firewall up to the hood's rear edge, and
+# the strip the hood's rear corners lie on; without them you look at the back of the dash.
+top_ = BVHTree.FromPolygons([v.co + HOOD_HINGE for v in hood.data.vertices] + [v.co.copy() for v in body.data.vertices], [list(q.vertices) for q in hood.data.polygons] + [[len(hood.data.vertices) + i for i in q.vertices] for q in body.data.polygons])
+def under_lid(x, y): h = top_.ray_cast(Vector((x, y, .70)), Vector((0, 0, 1)))[0]; return (h.z if h else .775) - .018
+rows_ = []
+for x in [-.684] + [-.66 + i * .06 for i in range(23)] + [.684]:
+    y_, z_ = rear(x); a = max(y_ - .015, .656); b_ = min(y_ - .004, a - .002)
+    rows_.append([(x, b_, under_lid(x, b_)), (x, a, under_lid(x, a)), (x, .5 * a + .328, .70), (x, .656, .620)])
+wall = solid("wall", "black", [q for r in rows_ for q in r], [(i * 4 + j, i * 4 + 4 + j, i * 4 + 5 + j, i * 4 + 1 + j) for i in range(24) for j in range(3)], smooth=50)
+if sum(q.normal.y * q.area for q in wall.data.polygons) < 0: wall.data.flip_normals()
+# Then the inside of nose and fenders, which have only an outside, and a tray under the nose.
+nose = dup(body, "nose"); bm = bmesh.new(); bm.from_mesh(nose.data); mid_ = Vector((0, 1.30, .45))
+bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_center_median().y < 1.15 or f.normal.dot((f.calc_center_median() - mid_).normalized()) < -.35], context="FACES"); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4); bm.normal_update()
+for v in bm.verts: v.co -= v.normal * .005
+bmesh.ops.reverse_faces(bm, faces=bm.faces); bm.to_mesh(nose.data); bm.free(); paint(nose, "black"); simplify(weld(nose, 1e-4, 50), .8)
+for v in nose.data.vertices:   # clear of the closed hood
+    h = below(v.co.x, v.co.y)
+    if h: v.co.z = min(v.co.z, h.z - .008)
+print("NOSE", sum(len(q.vertices) - 2 for q in nose.data.polygons))
+eng["bay"] = join("bay", [eng["bay"], wall, nose, facing_up(solid("tray", "black", [(-.80, 1.45, .20), (.80, 1.45, .20), (.62, 2.02, .20), (-.62, 2.02, .20)], [(0, 1, 2, 3)]))])
 # Nothing under the closed hood may touch it.
 for n, o in eng.items():
     high = [(round(v.co.x, 2), round(v.co.y, 2), round(v.co.z - h.z, 3)) for v in o.data.vertices for h in [below(v.co.x, v.co.y)] if h and v.co.z > h.z - .006 and abs(v.co.x) < .62]
@@ -213,14 +234,27 @@ if "--nobake" not in args:
 
 # ---- inside ------------------------------------------------------------------------------------------------------------------
 cab = inside.build()
+def on_mirror(c): return abs(c.x) > .715 and c.y > .05 and (c.z > .785 or .17 < c.y < .30)   # housing, arm and foot: closed, nobody sees their inside
+def inner(f):
+    """The source's inner sheets of doors and pillars, painted like the outside."""
+    c, n = f.calc_center_median(), f.normal; return not on_mirror(c) and (n.x * c.x < -.3 * abs(c.x) or n.z < -.3)
+ROOF = ((Vector((0, -.045, 1.115)), Vector((0, -.8, .6))), (Vector((0, 0, 1.05)), Vector((0, 0, 1))))
+def roof(o):
+    """Light cloth above both planes, with a clean edge: the pillars are black, as on the real car. After thinning, which would fray the edge."""
+    b = bmesh.new(); b.from_mesh(o.data)
+    for at_, way in ROOF: bmesh.ops.bisect_plane(b, geom=b.verts[:] + b.edges[:] + b.faces[:], plane_co=at_, plane_no=way)
+    uv = b.loops.layers.uv.active
+    for f in b.faces:
+        if all((f.calc_center_median() - at_).dot(way) > 0 for at_, way in ROOF) and all((l[uv].uv - Vector(inside.DARK)).length < 1e-3 for l in f.loops):
+            for l in f.loops: l[uv].uv = inside.SW["roof"]
+    b.to_mesh(o.data); b.free()
 def lining(objs, name, pick):
-    """The inside of the shell: the same faces turned inwards, light under the roof."""
+    """The inside of the shell: the same faces turned inwards. Inner sheets already look inwards."""
     out = []
     for o in objs:
         n = dup(o, "ln"); b = bmesh.new(); b.from_mesh(n.data); bmesh.ops.delete(b, geom=[f for f in b.faces if not pick(f) or o.data.materials[f.material_index].name in ("glass", "clear")], context="FACES")
-        bmesh.ops.remove_doubles(b, verts=b.verts, dist=1e-4); bmesh.ops.reverse_faces(b, faces=b.faces); b.to_mesh(n.data); b.free(); weld(n, 1e-5, 50); paint(n, "atlas"); uv = n.data.uv_layers.active.data
-        for q in n.data.polygons:
-            for l in q.loop_indices: uv[l].uv = inside.SW["roof"] if q.center.z > 1.0 else inside.DARK
+        bmesh.ops.remove_doubles(b, verts=b.verts, dist=1e-4); b.normal_update(); bmesh.ops.reverse_faces(b, faces=[f for f in b.faces if o is not body or not inner(f)]); b.to_mesh(n.data); b.free(); weld(n, 1e-5, 50); paint(n, "atlas"); 
+        for l in n.data.uv_layers.active.data: l.uv = inside.DARK
         out.append(n)
     return join(name, out)
 # Nothing of the cabin may reach through the shell: from every point there has to be bodywork or glass above and beside it.
@@ -232,7 +266,24 @@ def shut(p, d):  # several rays, because one alone slips through a panel gap
     return any(around.ray_cast(p + Vector(j), d)[0] for j in ((0, 0, 0), (0, .03, 0), (0, -.03, 0), (0, .06, .02), (0, -.06, -.02)))
 bad = {tuple(round(c, 2) for c in v.co) for v in cab["interior"].data.vertices if not shut(v.co, Vector((0, 0, 1))) or abs(v.co.x) > .3 and v.co.z > .2 and not shut(v.co, Vector((math.copysign(1, v.co.x), 0, 0)))}
 print("POKES", len(bad), sorted(bad)[:24])
-shell = lining([body], "ln", lambda f: f.calc_center_median().z > .70 and -1.98 < f.calc_center_median().y < .62)
+def in_cabin(f): c = f.calc_center_median(); return c.z > .70 and -1.98 < c.y < .62
+# The ends of the dash reach out under the hood's rear corners and would lie in the open bay as grey sheets. They are a part of their own,
+# cut along the hood's edge, which the mod hides while the hood is open.
+bm = bmesh.new(); bm.from_mesh(cab["interior"].data)
+for k in (-1, 1):
+    p_, q_ = [Vector((k * x, rear(x)[0] - .006, 0)) for x in (.44, .66)]; n_ = Vector((-(q_ - p_).y, (q_ - p_).x, 0)) * k
+    end = lambda f: k * f.calc_center_median().x > .40 and f.calc_center_median().z > .70 and f.calc_center_median().y > .35
+    beyond = lambda f: end(f) and k * f.calc_center_median().x > .44 and (f.calc_center_median() - p_).dot(n_) > 0
+    part = [f for f in bm.faces if end(f)]
+    bmesh.ops.bisect_plane(bm, geom=part + list({e for f in part for e in f.edges} | {v for f in part for v in f.verts}), plane_co=p_, plane_no=n_)
+    for f in bm.faces: f.select = f.select and k > 0 or beyond(f)
+ends = dup(cab["interior"], "dash_ends"); nodes.append(ends)
+for o, keep in ((ends, True), (cab["interior"], False)):
+    b2 = bm.copy(); bmesh.ops.delete(b2, geom=[f for f in b2.faces if f.select != keep], context="FACES"); b2.to_mesh(o.data); b2.free()
+bm.free()
+shell = lining([body], "ln", lambda f: in_cabin(f) and not on_mirror(f.calc_center_median()))
+# The body gives its inner sheets to the cabin; from outside nobody sees them.
+b = bmesh.new(); b.from_mesh(body.data); paint_ = [m.name for m in body.data.materials].index("paint"); gone = [f for f in b.faces if f.material_index == paint_ and in_cabin(f) and inner(f)]; print("INNER", len(gone)); bmesh.ops.delete(b, geom=gone, context="FACES"); b.to_mesh(body.data); b.free()
 interior = join("interior", [cab["interior"], shell]); gate_in = lining([gate], "hatch_lining", lambda f: True); gate_in.parent = gate; gate_in.location = (0, 0, 0)
 nodes += [interior, gate_in] + [cab[n] for n in ("steering", "gear_stick", "ignition_key", "needle_speed", "needle_rpm", "glass_rear")] + [empty("ignition_lock", inside.LOCK)] + [empty("seat_%d" % i, (k * inside.SEAT.x, inside.SEAT.y, inside.SEAT.z)) for i, k in enumerate((1, -1))]
 ATLAS = inside.atlas(os.path.join(HERE, "..", "assets", "cabin.png")); im = bpy.data.images.new("atlas", ATLAS.shape[1], ATLAS.shape[0]); im.pixels = ATLAS.ravel().tolist(); ATLAS_PNG = os.path.join(bpy.app.tempdir, "atlas.png"); im.filepath_raw = ATLAS_PNG; im.file_format = "PNG"; im.save(); im.pack()
@@ -246,7 +297,7 @@ def slim(o, angle, ratio=1.):
 slim(wing, 2, .45); slim(lip, 2); simplify(weld(cab["steering"], 1e-5, 40), .66)  # the body stays whole: a slimmer door reflects as if it had dents
 for w in ("fl", "fr", "rl", "rr"): simplify(bpy.data.objects["rim_" + w], .55)
 for n in ("lid_l", "lid_r", "lamp_ind_l", "lamp_ind_r"): simplify(bpy.data.objects[n], .5)
-simplify(glass, .6); simplify(weld(interior, 1e-5, 40), .72)   # joined first, or thinning eats the caps
+simplify(glass, .6); simplify(weld(interior, 1e-5, 40), .72); roof(interior); roof(gate_in)   # joined first, or thinning eats the caps
 def bare(o, least):
     """Drops every loose piece smaller than this, like knobs and slats, before simplifying."""
     b = bmesh.new(); b.from_mesh(o.data); small = []
@@ -260,14 +311,14 @@ def lod(o, ratios, angle=0, drop=0):
         if angle: flatten(n, angle * i)
         if drop: bare(n, drop)
         simplify(n, r) if r < 1 else None; nodes.append(n)
-lod(body, (.45, .15)); lod(glass, (.5, .2), 3); lod(gate, (.7, .4), 3); lod(hood, (.6, .3), 3); lod(interior, (.22,), drop=.17); lod(cab["steering"], (.25, .08)); lod(wing, (.4, .12)); lod(lip, (.5, .2)); lod(bayo, (.45, .1), drop=.035); lod(motor, (.4, .07), drop=.035)
+lod(body, (.45, .15)); lod(glass, (.5, .2), 3); lod(gate, (.7, .4), 3); lod(hood, (.6, .3), 3); lod(interior, (.22,), drop=.17); lod(cab["steering"], (.25, .08)); lod(wing, (.4, .12)); lod(lip, (.5, .2)); lod(bayo, (.4, .09), drop=.035); lod(motor, (.4, .07), drop=.035)
 for w in ("fl", "fr", "rl", "rr"): lod(bpy.data.objects["wheel_" + w], (.5, .2)); lod(bpy.data.objects["rim_" + w], (.6, .18))
 for n in ("lid_l", "lid_r", "lamp_ind_l", "lamp_ind_r", "lamp_brake"): lod(bpy.data.objects[n], (.4, .12))
 # From afar: plain blocks and the bare lining. Simplifying the real cabin this far would push it out through the doors.
 far = [block("f", "atlas", lo, hi, uv=inside.DARK) for lo, hi in [((-.76, -.70, .19), (.76, .60, .21)), ((-.70, .47, .50), (.70, .60, .75)), ((-.12, -.50, .19), (.12, .40, .42)), ((-.55, -1.90, .55), (.55, -.70, .57))] + [((k * .36 - .23, -.40, .20), (k * .36 + .23, .06, .34)) for k in (-1, 1)] + [((min(k * .765, k * .785), -.66, .20), (max(k * .765, k * .785), .60, .74)) for k in (-1, 1)]]
 far += [block("f", "atlas", (k * .36 - .22, -.47, .30), (k * .36 + .22, -.37, .98), uv=inside.DARK, rot=((0, -.42, .30), 14)) for k in (-1, 1)]
-bare_shell = lining([body], "lf", lambda f: f.calc_center_median().z > .70 and -1.98 < f.calc_center_median().y < .62); slim(bare_shell, 20, .4)
-afar = join("interior@2", far + [bare_shell]); afar.parent = interior; nodes.append(afar)
+bare_shell = lining([body], "lf", lambda f: in_cabin(f) and not on_mirror(f.calc_center_median())); slim(bare_shell, 20, .4)
+afar = join("interior@2", far + [bare_shell]); roof(afar); afar.parent = interior; nodes.append(afar)
 
 # The mirrors' faces as parts of their own: the mod gives Chassis's live glass their shape. The numbers are for src/Mirrors.cs.
 for s, k in (("l", -1), ("r", 1)):
@@ -278,7 +329,6 @@ for s, k in (("l", -1), ("r", 1)):
     b.to_mesh(g.data); b.free(); paint(g, "mirror"); nodes.append(g)
     wide = Vector((-n.y, n.x, 0)).normalized(); tall = n.cross(wide); c = [v.co for v in g.data.vertices]; lo, hi = zip(*[(min(v.dot(d) for v in c), max(v.dot(d) for v in c)) for d in (wide, tall, n)]); mid = wide * (lo[0] + hi[0]) / 2 + tall * (lo[1] + hi[1]) / 2 + n * hi[2]
     print("MIRROR", s, "middle", tuple(round(v * GROW, 4) for v in mid), "looks", tuple(round(v, 4) for v in n), "size", round((hi[0] - lo[0]) * GROW, 4), round((hi[1] - lo[1]) * GROW, 4), "bulge", round((hi[2] - lo[2]) * GROW, 4))
-c = [v.co for v in cab["glass_rear"].data.vertices]; print("MIRROR rear middle", tuple(round(v * GROW, 4) for v in inside.MIRROR), "looks", tuple(round(v, 4) for v in inside.MIRROR_WAY), len(c))
 
 for o in nodes:
     if o.type == "MESH": o.data.transform(Matrix.Scale(GROW, 4)); o.data.update()

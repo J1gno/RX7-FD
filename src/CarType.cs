@@ -216,8 +216,9 @@ namespace RX7FD
                 if (at >= 0) { levels[n.Key[at + 1] - '0'].Add(r); continue; }
                 // A part without a simpler version shows at every distance (lamps); others hand over to theirs.
                 levels[0].Add(r);
+                // The open hood keeps its inside and its rod: the paint alone is gone when you look at it from the front.
                 // Nobody can read the gauges, or see the gear lever and small engine parts, from a distance.
-                if (n.Key.StartsWith("needle") || n.Key is "ignition_key" or "gear_stick" or "rod" or "belt" or "belt_ac" or "hood_under" || n.Key.StartsWith("pulley") || n.Key.StartsWith("fan_")) continue;
+                if (n.Key.StartsWith("needle") || n.Key is "dash_ends" or "ignition_key" or "gear_stick" or "belt" or "belt_ac" || n.Key.StartsWith("pulley") || n.Key.StartsWith("fan_")) continue;
                 if (!node.ContainsKey(n.Key + "@1")) levels[1].Add(r);
                 if (!node.ContainsKey(n.Key + "@2")) levels[2].Add(r);
             }
@@ -238,7 +239,7 @@ namespace RX7FD
             // It turns the hands with the wheel up to 90 degrees; past that they let go and the arms cross.
             p.Steering = new SteeringProfile { Path = "steering", Axis = Vector3.up, Ratio = 2.5f, Max = 70f };
             // Only the mirrors' live glass; cabin and windows are the model's own.
-            p.Interior = new InteriorProfile { Lining = false, Glass = null, Parts = { Mirrors.Plate(0), Mirrors.Plate(1), Mirrors.Plate(2) } };
+            p.Interior = new InteriorProfile { Lining = false, Glass = null, Parts = { Mirrors.Plate(0), Mirrors.Plate(1) } };
             p.Parts.Add(new PartProfile { Name = Bay.Lid, Path = "hood", Angle = Bay.HoodAngle, Seconds = 1.1f, Sign = -1f });
             // The ignition lock, Chassis's own. The key stands between off and on in the model file and turns clockwise about the lock.
             p.Controls.Add(new ControlProfile

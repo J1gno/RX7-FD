@@ -22,7 +22,7 @@ namespace RX7FD
 
         private readonly LandVehicle _v;
         private readonly Transform _hood, _hook, _rod, _engine, _fanL, _fanR, _crank, _water, _alt, _ac;
-        private readonly GameObject _bay, _under;
+        private readonly GameObject _bay, _under, _dashEnds;
         private readonly Quaternion _restHood, _restRod;
         private readonly MeshRenderer _belt, _beltAc;
         private readonly MaterialPropertyBlock _run = new();
@@ -38,7 +38,7 @@ namespace RX7FD
             _v = v;
             _hood = model.Find("hood"); _hook = _hood.Find("hood_hook"); _under = _hood.Find("hood_under").gameObject;
             var bay = model.Find("bay");
-            _bay = bay.gameObject;
+            _bay = bay.gameObject; _dashEnds = model.Find("dash_ends").gameObject;
             _rod = bay.Find("rod"); _engine = bay.Find("motor");
             _fanL = bay.Find("fan_l"); _fanR = bay.Find("fan_r"); _water = _engine.Find("pulley_water"); _crank = _engine.Find("pulley_crank"); _alt = _engine.Find("pulley_alt"); _ac = _engine.Find("pulley_ac");
             _belt = _engine.Find("belt").GetComponent<MeshRenderer>(); _beltAc = _engine.Find("belt_ac").GetComponent<MeshRenderer>();
@@ -94,7 +94,7 @@ namespace RX7FD
             if (!Open && !_shown) return;
             float lifted = Quaternion.Angle(_restHood, _hood.localRotation) / HoodAngle;
             bool show = Open || lifted > 0.002f;
-            if (_shown != show) { _shown = show; _bay.SetActive(show); _under.SetActive(show); }
+            if (_shown != show) { _shown = show; _bay.SetActive(show); _under.SetActive(show); _dashEnds.SetActive(!show); }
             if (!show) return;
 
             // The rod swings up while the hood does the last bit of its way.

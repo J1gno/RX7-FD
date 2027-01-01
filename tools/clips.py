@@ -6,7 +6,7 @@ import glob, os, wave
 import numpy as np
 RATE = 44100
 # rpm of the loop: clip, then its pieces as (start s, end s, firing Hz at the start)
-LOOPS = {1500: ("start", [(2.75, 3.85, 69)]), 2300: ("start", [(1.95, 2.85, 92)]), 3600: ("downshift", [(5.35, 6.90, 122)]), 5300: ("downshift", [(.80, 2.30, 168)]),
+LOOPS = {1500: ("start", [(2.75, 3.85, 69)]), 2300: ("start", [(1.95, 2.85, 92)]), 3600: ("downshift", [(5.35, 6.90, 122)]), 5300: ("driving", [(8.35, 9.75, 183)]),
          6100: ("driving", [(8.85, 10.40, 193)]), 7200: ("driving", [(10.55, 12.20, 222)])}
 IDLE = 750
 
