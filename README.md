@@ -31,10 +31,11 @@ and the wide-body **RX-7 FD ver. 2** for **$38,000**. The mod works alone or nex
 - **A full interior:** two seats, right-hand drive like the real car, a wheel that turns, and a working speedometer and rev counter
 - **Side mirrors that work.** Chassis's Mirrors setting turns them on or off
 - **A trunk that opens** and shows what's inside
-- **A key in the ignition:** turn it to start or stop the engine. Get out with the key on and the engine keeps running
+- **A glovebox that opens**, with 3 slots of its own
+- **A key in the ignition:** turn it to start or stop the engine. Only the driver can turn it. Get out with the key on and the engine keeps running
 - **A hood that opens** on a detailed twin-turbo rotary engine with turning belts, pulleys and fans. The hood closes when you drive off
 - **FD3S sounds from Initial D:** engine, starter and engine stop
-- **Easy on your PC:** about 55,000 triangles up close (63,000 for ver. 2), 54,000 more only while the hood is open, and simpler versions further away
+- **Easy on your PC:** about 56,000 triangles up close (64,000 for ver. 2), 54,000 more only while the hood is open, and simpler versions further away
 
 ## Gallery
 
@@ -67,13 +68,15 @@ and the wide-body **RX-7 FD ver. 2** for **$38,000**. The mod works alone or nex
 4. Start the game and visit Jeremy. With Dealer Submenu, both cars are under **Modded vehicles**.
 
 > [!WARNING]
-> Back up your save before you remove the mod. Without it the game can't load your RX-7 or what's in its trunk.
+> Back up your save before you remove the mod. Without it the game can't load your RX-7 or what's in its trunk and glovebox.
+> Chassis keeps the glovebox: if you remove Chassis and save, what's in there is gone.
 
 ## Controls
 
 | Key | Action |
 |:---|:---|
 | **`I`**, or click the key | Start or stop the engine. The car doesn't start by itself |
+| **Click the glovebox** | Open it from the seat, in first person |
 | **`B`** | Switch between casual and drift mode. The mode shows under your speed |
 | **`U`** | Switch between automatic and manual shifting |
 | **`Left Shift`** / **`C`** | Shift up / down in manual |
@@ -100,7 +103,7 @@ Performance upgrades change how the car drives, never how it looks.
 
 ## Good to know
 
-- **Co-op:** tested with two players on one PC, but not yet over the internet. Every player needs the same version.
+- **Co-op:** tested with two players, also over the internet. Every player needs the same version.
 - **Borrowed cars:** a friend who drives your RX-7 can pick the drive mode too. It goes back to yours when they get out.
 - **Found a bug?** [Open an issue](https://github.com/J1gno/RX7-FD/issues) and attach `MelonLoader\Latest.log`.
 

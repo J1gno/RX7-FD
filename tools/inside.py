@@ -5,7 +5,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 import cabin
-from kit import block, solid, join, pivot, paint
+from kit import block, solid, join, pivot, paint, cut_in, dup
 from wide import net, spline
 COLOURS = {"dark": (.092, .092, .097), "mid": (.118, .118, .124), "trim": (.24, .24, .25), "black": (.038, .038, .040), "metal": (.55, .55, .57), "roof": (.30, .30, .31), "orange": (1., .42, .10), "red": (.72, .035, .025), "white": (.80, .80, .78), "glassy": (.34, .38, .42)}
 SW = {n: ((i * 64 + 32) / cabin.SIZE, 32 / cabin.SIZE) for i, n in enumerate(COLOURS)}
@@ -62,6 +62,14 @@ def picture(part, corners, material="atlas", u=(0, 1)):
     kit.append(o); return o
 step = lambda t: min(max(t, 0), 1) ** 2 * (3 - 2 * min(max(t, 0), 1))
 bump = lambda x, c, w, s: step((w + s - abs(x - c)) / s)
+
+def thicken(o, d, c=DARK):
+    """Gives a sheet a back side, d behind it, and edges."""
+    bm = bmesh.new(); bm.from_mesh(o.data); front_ = list(bm.faces); uv = bm.loops.layers.uv.active; back = {v: bm.verts.new(v.co + Vector((0, d, 0))) for v in list(bm.verts)}
+    new = [bm.faces.new([back[v] for v in reversed(f.verts)]) for f in front_] + [bm.faces.new((l.link_loop_next.vert, l.vert, back[l.vert], back[l.link_loop_next.vert])) for f in front_ for l in f.loops if len(l.edge.link_faces) == 1]
+    for f in new:
+        for l in f.loops: l[uv].uv = c
+    bm.to_mesh(o.data); bm.free(); o.data.shade_smooth(); o.data.set_sharp_from_angle(angle=math.radians(45)); return o
 
 def seat(x):
     """A high-backed sports seat after the real one: woven middle with cross seams, smooth side cushions behind a deep seam, head restraint in one piece."""
@@ -193,7 +201,7 @@ def build(ceiling, wall, rim):
     picture("radio", [front(x, z, .0075) for x, z in ((-.0885, .5505), (.0885, .5505), (.0885, .5995), (-.0885, .5995))], "gauges"); turned([(0, .0105), (.007, .0100), (.0085, .0085), (.0085, 0)], front(-.0715, .575, .0075), side.cross(rise(.575)), TRIM, 20)
     q_ = [front(x, z, .0050) for x, z in ((-.0885, .4925), (.0885, .4925), (.0885, .5415), (-.0885, .5415))]; facing(skin([[q_[0], q_[1]], [q_[3], q_[2]]], BLACK), hatch_); plaque(front(0, .4985, .0056), side, rise(.50), .084, .0042, [(1, 0), (.96, .0035), (.001, .0035)], DARK, .3)
     # passenger side: the airbag's lid, and the vents at both ends; the driver's is tall, with the mirror switch under it
-    plaque((-.432, .4530, .672), (1, 0, 0), (0, -.01, 1), .168, .038, [(1.015, -.004), (1.0, .0008), (.985, -.0012), (.97, .0030), (.90, .0042), (.001, .0046)], DARK, .32)
+    plaque((-.432, .4530, .672), (1, 0, 0), (0, -.01, 1), .168, .038, [(1.015, -.004), (1.0, .0008), (.985, -.0012), (.97, .0030), (.90, .0042), (.00004, .0046)], DARK, .32)
     grille((-.668, .4570, .660), (1, -.26, 0), (0, 0, 1), .033, .034, 6); grille((.672, .4570, .656), (1, .28, 0), (0, 0, 1), .029, .050, 8)
     turned([(-.004, .024), (.004, .023), (.006, .018), (.002, .016), (.002, .009), (.009, .007), (.009, 0)], (.674, .4600, .566), (.27, -1, 0), BLACK, 14)
     for o in kit[first:]:
@@ -214,6 +222,18 @@ def build(ceiling, wall, rim):
     for v in panel_.data.vertices:   # its crest ends under the dash's front edge
         h = [q.z for d in (0, .02, .04) for q in [lip_.ray_cast(Vector((v.co.x, v.co.y + d, 1.2)), Vector((0, 0, -1)))[0]] if q and q.z > .75]
         if h: v.co.z = min(v.co.z, h[0] - (.006 if abs(v.co.x + .02) < .10 else .030))
+    # The glove box under the airbag, as in the real right-hand drive car: a wide lid cut out of the dash itself, its handle and lock in the upper corner towards the middle.
+    # Chassis swings the lid open about its lower edge; behind it is the box, shallow at the top: the engine bay's wall stands close behind it there.
+    def outline(e):
+        q = [Vector(p) for p in ((-.595, .668), (-.205, .668), (-.232, .580), (-.580, .580))]; mid = Vector((-.40, .624)); q = [mid + Vector(((p.x - mid.x) * (1 - e / .19), (p.y - mid.y) * (1 - e / .044))) for p in q]; o = []
+        for a, b, c in zip(q[-1:] + q, q, q[1:] + q[:1]): i, j = b + (a - b).normalized() * .012, b + (c - b).normalized() * .012; o += [tuple(i.lerp(b, t).lerp(b.lerp(j, t), t)) for t in (0, .33, .67, 1)]
+        return o
+    lid = dup(dash, "lid"); cut_in(lid, outline(.0014), True); edge_ = cut_in(dash, outline(0)); thicken(lid, .012); on_lid = BVHTree.FromObject(lid, bpy.context.evaluated_depsgraph_get())
+    c_ = sum(edge_, Vector()) / len(edge_); deep = lambda p, t, y: Vector((c_.x + (p.x - c_.x) * t, p.y if y is None else y, c_.z + (p.z - c_.z) * t))
+    facing(skin([edge_, [p + Vector((0, .02, 0)) for p in edge_], [deep(p, .98, .460 + 1.1 * max(0, .614 - p.z)) for p in edge_], [deep(p, .0005, .462) for p in edge_]], BLACK, 40, True), (0, -1, 0)); kit[-1].vertex_groups.new(name="keep").add(range(len(kit[-1].data.vertices)), 1, "REPLACE"); dash.vertex_groups["keep"].add(range(len(dash.data.vertices)), 1, "REPLACE")
+    rest_, kit = kit, [lid]; h_ = on_lid.ray_cast(Vector((-.272, 0, .645)), Vector((0, 1, 0)))[0]; E_, U_ = Vector((1, 0, 0)), Vector((0, 0, 1))
+    plaque(h_, E_, U_, .046, .0170, [(1.06, -.001), (1.03, .0020), (.98, .0020), (.95, .0004), (.001, .0004)], BLACK, .45); plaque(h_ + E_ * -.013, E_, U_, .0285, .0125, [(1, -.001), (.97, .0045), (.86, .0058), (.001, .0058)], MID, .40); turned([(0, .0098), (.0040, .0094), (.0048, .0078), (.0042, .0074), (.0042, 0)], h_ + E_ * .0300, (0, -1, 0), MID, 16); add(h_ + Vector((.0292, -.0048, -.0042)), h_ + Vector((.0308, -.0040, .0042)), BLACK)
+    glove, kit, c_glove = kit, rest_, c_.y
     # console with the lever's boot, handbrake, tray
     ys = [(.31, .455, .135), (.22, .438, .128), (.12, .432, .122), (-.10, .425, .118), (-.30, .420, .116), (-.46, .412, .112), (-.50, .37, .108)]
     facing(skin([[(x, y, z) for x, z in ((-w_ - .012, .19), (-w_, h - .03), (-w_ + .012, h - .006), (-w_ + .030, h), (w_ - .030, h), (w_ - .012, h - .006), (w_, h - .03), (w_ + .012, .19))] for y, h, w_ in ys] + [[(x, -.505, .19 + (z - .19) * .8) for x, z in ((-.12, .19), (-.108, .34), (-.096, .36), (-.078, .37), (.078, .37), (.096, .36), (.108, .34), (.12, .19))]], DARK, 42), (0, 0, 1))
@@ -247,6 +267,7 @@ def build(ceiling, wall, rim):
     OUT = Vector((.30, -.93, .20)).normalized(); foot = LOCK - OUT * .07; rod(c_(.150), foot + OUT * .012, .019, BLACK, 8); turned([(0, .018), (.066, .0178), (.070, .015), (.070, 0)], foot, OUT, BLACK, 14); turned([(0, .0135), (.003, .0135), (.0035, 0)], LOCK - OUT * .0025, OUT, SW["metal"], 14)
     out_ = {"interior": join("interior", kit)}
     kit = []; plaque(m_, r_, u_, .107, .0306, [(1, .0005), (.001, .0005)], BLACK, .42); out_["glass_rear"] = paint(join("glass_rear", kit), "mirror")
+    out_["glovebox_lid"] = pivot(join("glovebox_lid", glove), (-.40, c_glove, .624))
     # the lever and the key are parts of their own
     kit = []; top = LEVER + Vector((0, -.012, .150)); ax = Vector((0, -.12, 1)).normalized(); rod(LEVER, top, .0065, SW["metal"], 8); turned([(-.028, .010), (-.020, .018), (-.004, .0245), (.010, .0245), (.020, .018), (.022, 0)], top, ax, BLACK, 20)
     c = top + ax * .0225; v = Vector((0, 1, .12)).normalized() * .0118; picture("knob", [c + Vector((i * .0118, 0, 0)) + v * j for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]); out_["gear_stick"] = pivot(join("gear_stick", kit), LEVER)

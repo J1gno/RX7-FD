@@ -125,7 +125,7 @@ if (wide)
     Ok(type.Contains("Stock = \"rx7_fd\"") && type.Contains("Kit = \"rx7_fd_v2\"") && type.Contains("\"RX-7 FD ver. 2\""), "both cars keep their codes, and the dealer shows ver. 2 by its name");
 }
 foreach (string n in new[] { "body", "popup_l", "popup_r", "lamp_head_l", "lamp_head_r", "lamp_brake", "lamp_reverse", "lamp_ind_l", "lamp_ind_r",
-    "wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr", "steering", "hood_paint", "spoiler_1", "lip_1", "lid_l", "lid_r", "hatch", "hatch_lining", "seat_0", "seat_1", "gear_stick", "body@1", "body@2", "interior@2" })
+    "wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr", "steering", "hood_paint", "spoiler_1", "lip_1", "lid_l", "lid_r", "hatch", "hatch_lining", "seat_0", "seat_1", "gear_stick", "glovebox_lid", "body@1", "body@2", "interior@2" })
     Ok(car.Find(n) != null, "has " + n);
 Ok(car.Nodes.All(n => n.Subs.All(s => s.Tris.Length % 3 == 0 && s.Tris.All(i => i >= 0 && i < n.Verts.Length / 3))), "every triangle points at real vertices");
 Ok(car.Nodes.All(n => n.Verts.All(float.IsFinite) && n.Normals.All(float.IsFinite)), "no broken numbers");
@@ -217,6 +217,12 @@ var stick = car.Find("gear_stick"); float knob = stick.Verts.Where((_, i) => i %
 Ok(stick.Parent == -1 && stick.Rot[3] == 1f && stick.Subs.Count == 1 && MathF.Abs(stick.Pos[0]) < 0.01f && car.Find("seat_0").Pos[0] > 0.3f, "the gear lever stands in the middle, on the driver's left");
 Ok(stick.Verts.Where((_, i) => i % 3 == 1).Min() is > -0.02f and < 0.01f && knob is > 0.15f and < 0.25f && stick.Pos[1] < 0.485f, $"it turns about its foot inside the boot, the knob {knob * 100:F0} cm above");
 Ok(File.ReadAllText("src/Gears.cs").Contains("Path = \"gear_stick\""), "and the mod names it to Chassis");
+{
+    // Chassis turns the lid about its lower edge, and the hand reaches 1.25 m from the eyes: the lid hangs in front of the passenger, in reach of both seats.
+    var box = car.Find("glovebox_lid"); float Lid(int a, bool most) { var all = box.Verts.Where((_, i) => i % 3 == a); return most ? all.Max() : all.Min(); }
+    Ok(box.Pos[0] < -0.3f && Lid(0, true) - Lid(0, false) > 0.3f && Lid(1, true) - Lid(1, false) is > 0.06f and < 0.2f, "the glovebox is in front of the passenger");
+    Ok(cs.Contains("Path = \"glovebox_lid\", Action = \"glovebox\"") && cs.Split('\n').Single(l => l.Contains("\"gear_stick\"") && l.Contains("continue")).Contains("\"glovebox_lid\""), "the mod names it to Chassis, and draws its lid up close only");
+}
 
 // The ignition key: a part of its own in both cabins, on the right of the column, standing out of the lock along the axis it turns about.
 {
@@ -236,7 +242,7 @@ float idling = Rms("engine_750") * Gearbox.Loudness(Gearbox.Idle, 0f), flat = Rm
 Console.WriteLine($"loudness: idling {idling:F3}, flat out {flat:F3}");
 Ok(idling is > 0.05f and < 0.08f && flat is > 0.14f and < 0.20f, "the engine is clearly louder than the game's own and grows with the revs");
 
-int cabin = car.Nodes.Where(n => n.Name is "interior" or "gear_stick" or "steering" or "needle_speed" or "needle_rpm").Sum(n => n.Subs.Sum(s => s.Tris.Length / 3));
+int cabin = car.Nodes.Where(n => n.Name is "interior" or "gear_stick" or "glovebox_lid" or "steering" or "needle_speed" or "needle_rpm").Sum(n => n.Subs.Sum(s => s.Tris.Length / 3));
 Ok(cabin < 20000 && car.Find("interior").Subs.Count <= 2, cabin + " triangles in the cabin");
 
 // Chassis's live picture covers each mirror face exactly: seen from its plate, the face reaches the picture's edges and lies flat behind the plate.
@@ -266,9 +272,9 @@ foreach (var (loop, lead) in Gearbox.Loops.Skip(1).Zip(Gearbox.Loops.Skip(2)))
     }
 
 int Count(System.Func<string, bool> which) => car.Nodes.Where(n => which(n.Name)).Sum(n => n.Subs.Sum(s => s.Tris.Length / 3));
-bool Small(string n) => n.StartsWith("needle") || n is "ignition_key" or "gear_stick"; bool Under(string n) => n is "rod" or "belt" or "belt_ac" or "hood_under" || n.StartsWith("bay") || n.StartsWith("motor") || n.StartsWith("fan_") || n.StartsWith("pulley");
+bool Small(string n) => n.StartsWith("needle") || n is "ignition_key" or "gear_stick" or "glovebox_lid"; bool Under(string n) => n is "rod" or "belt" or "belt_ac" or "hood_under" || n.StartsWith("bay") || n.StartsWith("motor") || n.StartsWith("fan_") || n.StartsWith("pulley");
 int close = Count(n => !n.Contains('@') && !Under(n)), afar = Count(n => !Under(n) && !Small(n) && (n.EndsWith("@2") || !n.Contains('@') && car.Find(n + "@2") == null));
-Ok(close < (wide ? 64000 : 55000) && afar < (wide ? 9000 : 7500), $"{close} triangles up close with the hood shut, {afar} from afar");
+Ok(close < (wide ? 64500 : 56000) && afar < (wide ? 9000 : 7500), $"{close} triangles up close with the hood shut, {afar} from afar");
 
 var hub = car.Find("steering"); bool capped = false;
 foreach (var s in hub.Subs) for (int i = 0; i < s.Tris.Length; i += 3)

@@ -229,7 +229,7 @@ namespace RX7FD
                 levels[0].Add(r);
                 // The open hood keeps its inside and its rod: the paint alone is gone when you look at it from the front.
                 // Nobody can read the gauges, or see the gear lever and small engine parts, from a distance.
-                if (n.Key.StartsWith("needle") || n.Key is "dash_ends" or "ignition_key" or "gear_stick" or "belt" or "belt_ac" || n.Key.StartsWith("pulley") || n.Key.StartsWith("fan_")) continue;
+                if (n.Key.StartsWith("needle") || n.Key is "dash_ends" or "ignition_key" or "gear_stick" or "glovebox_lid" or "belt" or "belt_ac" || n.Key.StartsWith("pulley") || n.Key.StartsWith("fan_")) continue;
                 if (!node.ContainsKey(n.Key + "@1")) levels[1].Add(r);
                 if (!node.ContainsKey(n.Key + "@2")) levels[2].Add(r);
             }
@@ -260,6 +260,8 @@ namespace RX7FD
             });
             // Chassis wants this second switch too. The car has no such button, so it sits on a lamp nobody reaches from inside, and does not move.
             p.Controls.Add(new ControlProfile { Name = Ignition.Auto, Kind = "toggle", Path = "lamp_reverse", Action = Ignition.Auto, Source = Ignition.Auto, Angle = 0f });
+            // Chassis's own glovebox: it swings the lid, opens the slots, and saves and shares what is inside.
+            p.Controls.Add(new ControlProfile { Name = "glovebox", Label = "Glovebox", Kind = "button", Path = "glovebox_lid", Action = "glovebox", Axis = Vector3.forward, Press = 0.004f });
             // Two seats: the game takes its number of places from this list.
             v.Seats = new Il2CppReferenceArray<VehicleSeat>(new[] { v.Seats[0], v.Seats[1] });
             for (int i = 0; i < v.Seats.Length; i++)

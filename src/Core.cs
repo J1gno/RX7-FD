@@ -8,7 +8,7 @@ using Il2CppScheduleOne.UI;
 using MelonLoader;
 using UnityEngine;
 
-[assembly: MelonInfo(typeof(RX7FD.Core), "RX-7 FD", "1.0.0", "J1gno")]
+[assembly: MelonInfo(typeof(RX7FD.Core), "RX-7 FD", "1.0.1", "J1gno")]
 [assembly: MelonGame("TVGS", "Schedule I")]
 [assembly: MelonAdditionalDependencies("Chassis", "S1API")]
 [assembly: MelonOptionalDependencies("MarcosBodyshop", "ModManagerPlusCore", "DealerSubmenu")]
@@ -38,6 +38,7 @@ namespace RX7FD
 
             CarModel.Load();
             Signals.Install(HarmonyInstance);
+            Ignition.Install(HarmonyInstance);
             CarType.Register();
             ChassisApi.TuningChanged += (v, _) => Cars.Refresh(v);
             ChassisApi.AddKeyHint("rx7fd.drift", "Drift Mode", c => Drives(c) && !CarType.Drifts(c.Vehicle), () => DriftKey.Value);

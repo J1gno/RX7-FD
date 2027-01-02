@@ -1,4 +1,7 @@
+using System;
+using System.Reflection;
 using Chassis.Api;
+using HarmonyLib;
 using Il2CppFishNet;
 using Il2CppScheduleOne.PlayerScripts;
 using Il2CppScheduleOne.Vehicles;
@@ -27,6 +30,50 @@ namespace RX7FD
 
         /// <summary>The key is on, so the engine runs, with or without a driver.</summary>
         internal bool On { get; private set; }
+
+        // ---- only the driver turns the key; Chassis lets everybody in the car do it ----
+
+        private static FieldInfo _hintId;
+
+        internal static void Install(HarmonyLib.Harmony harmony)
+        {
+            Hook(harmony, "Instruments.Controls", "HostUse", nameof(HostTakes));
+            Hook(harmony, "Seating.HandReach", "Use", nameof(HandMoves));
+            Hook(harmony, "Instruments.Controls", "ReachOf", nameof(InReach));
+            _hintId = AccessTools.Field(typeof(ChassisApi).Assembly.GetType("Chassis.Vehicles.KeyHints+Entry"), "Id");
+            if (_hintId != null) Hook(harmony, "Vehicles.KeyHints", "Consider", nameof(HintShows));
+        }
+
+        private static void Hook(HarmonyLib.Harmony harmony, string type, string method, string prefix)
+        {
+            try { harmony.Patch(AccessTools.Method(typeof(ChassisApi).Assembly.GetType("Chassis." + type), method), prefix: new HarmonyMethod(AccessTools.Method(typeof(Ignition), prefix))); }
+            catch (Exception e) { Core.Log.Warning("Chassis changed " + method + "; passengers may be able to use the ignition: " + e.Message); }
+        }
+
+        /// <summary>The local player sits in this car, but not at the wheel.</summary>
+        private static bool Passenger => Cars.Mine is { } car && !car.V.LocalPlayerIsDriver;
+
+        /// <summary>The host has the last word, also over players without this rule. A player of -1 is a mod.</summary>
+        private static bool HostTakes(int __0, string __1, int __2)
+        {
+            if (__1 != Key || __2 < 0 || Cars.ById(__0) is not { } v) return true;
+            foreach (var s in v.Seats)
+                if (s != null && s.isDriverSeat && s.Occupant != null && s.Occupant.ObjectId == __2) return true;
+            return false;
+        }
+
+        /// <summary>A click on the lock or the ignition key: the passenger's hand stays where it is.</summary>
+        private static bool HandMoves(LandVehicle __0, ControlProfile __1) => __1.Name != Key || !CarType.Is(__0) || !Passenger;
+
+        /// <summary>Out of reach, so looking at the lock does not offer it.</summary>
+        private static bool InReach(ControlProfile __0, ref float __result)
+        {
+            if (__0.Name != Key || !Passenger) return true;
+            __result = -1f;
+            return false;
+        }
+
+        private static bool HintShows(object __0) => (string)_hintId.GetValue(__0) != "chassis.ignition" || !Passenger;
 
         internal Ignition(LandVehicle v, Transform model)
         {

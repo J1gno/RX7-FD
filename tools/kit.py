@@ -120,3 +120,17 @@ def lathe(name, material, profile, n=32):
     """profile: (x, radius) pairs turned around the axle."""
     m = len(profile); v = [(x, r * math.cos(a), r * math.sin(a)) for a in (2 * math.pi * i / n for i in range(n)) for x, r in profile]
     return solid(name, material, v, [(i * m + j, i * m + (j + 1) % m, ((i + 1) % n) * m + (j + 1) % m, ((i + 1) % n) * m + j) for i in range(n) for j in range(m)])
+
+def cut_in(o, line, take=False):
+    """Cuts a hole into the sheet o, seen from the front (along y); line is its convex outline of (x, z). Gives the hole's edge in order. take: keeps the piece instead."""
+    n = len(line); mid = Vector((sum(p[0] for p in line) / n, 0, sum(p[1] for p in line) / n)); bm = bmesh.new(); bm.from_mesh(o.data)
+    within = {f for f in bm.faces if f.normal.y < -.02 and min(v.co.y for v in f.verts) < .62 and max(v.co.x for v in f.verts) > min(p[0] for p in line) and min(v.co.x for v in f.verts) < max(p[0] for p in line) and max(v.co.z for v in f.verts) > min(p[1] for p in line) and min(v.co.z for v in f.verts) < max(p[1] for p in line)}
+    for a, b in zip(line, line[1:] + line[:1]):
+        at, way = Vector((a[0], 0, a[1])), Vector((b[1] - a[1], 0, a[0] - b[0])).normalized(); way = way if (mid - at).dot(way) > 0 else -way
+        # in order, or every run cuts a slightly different mesh
+        bm.faces.index_update(); bm.edges.index_update(); bm.verts.index_update(); by = lambda q: q.index; was = set(bm.faces); bmesh.ops.bisect_plane(bm, geom=sorted(within, key=by) + sorted({e for f in within for e in f.edges}, key=by) + sorted({v for f in within for v in f.verts}, key=by), plane_co=at, plane_no=way, dist=1e-6)
+        within = {f for f in (within & set(bm.faces)) | (set(bm.faces) - was) if (f.calc_center_median() - at).dot(way) > 0}
+    rim = {e for f in within for e in f.edges if sum(g in within for g in e.link_faces) == 1}; start = min((v for e in rim for v in e.verts), key=lambda v: (v.co.x, v.co.z)); e = next(q for q in start.link_edges if q in rim); loop = [start]; v = e.other_vert(start); rim.discard(e)
+    while v is not loop[0]: loop.append(v); e = next(q for q in v.link_edges if q in rim); rim.discard(e); v = e.other_vert(v)
+    assert not rim, "the hole is not one piece"
+    edge = [v.co.copy() for v in loop]; bmesh.ops.delete(bm, geom=[f for f in bm.faces if (f in within) != take], context="FACES"); bm.to_mesh(o.data); bm.free(); return edge

@@ -370,7 +370,7 @@ shell = lining([body], "ln", lambda f: in_cabin(f) and not on_mirror(f.calc_cent
 # The body gives its inner sheets to the cabin; from outside nobody sees them.
 b = bmesh.new(); b.from_mesh(body.data); paint_ = [m.name for m in body.data.materials].index("paint"); gone = [f for f in b.faces if f.material_index == paint_ and in_cabin(f) and inner(f)]; print("INNER", len(gone)); bmesh.ops.delete(b, geom=gone, context="FACES"); b.to_mesh(body.data); b.free()
 interior = join("interior", [cab["interior"], shell]); gate_in = lining([gate], "hatch_lining", lambda f: True); gate_in.parent = gate; gate_in.location = (0, 0, 0)
-nodes += [interior, gate_in] + [cab[n] for n in ("steering", "gear_stick", "ignition_key", "needle_speed", "needle_rpm", "glass_rear")] + [empty("ignition_lock", inside.LOCK)] + [empty("seat_%d" % i, (k * inside.SEAT.x, inside.SEAT.y, inside.SEAT.z)) for i, k in enumerate((1, -1))]
+nodes += [interior, gate_in] + [cab[n] for n in ("steering", "gear_stick", "glovebox_lid", "ignition_key", "needle_speed", "needle_rpm", "glass_rear")] + [empty("ignition_lock", inside.LOCK)] + [empty("seat_%d" % i, (k * inside.SEAT.x, inside.SEAT.y, inside.SEAT.z)) for i, k in enumerate((1, -1))]
 ATLAS = inside.atlas(os.path.join(HERE, "..", "assets", "cabin.png")); im = bpy.data.images.new("atlas", ATLAS.shape[1], ATLAS.shape[0]); im.pixels = ATLAS.ravel().tolist(); ATLAS_PNG = os.path.join(bpy.app.tempdir, "atlas.png"); im.filepath_raw = ATLAS_PNG; im.file_format = "PNG"; im.save(); im.pack()
 bpy.data.images.load(os.path.join(HERE, "controls.png")).name = "controls"
 for n in ("atlas", "gauges", "controls"): m = bpy.data.materials[n]; x = m.node_tree.nodes.new("ShaderNodeTexImage"); x.image = bpy.data.images["controls"] if n == "controls" else im; m.node_tree.links.new(x.outputs[0], m.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
@@ -397,7 +397,7 @@ spots = [Vector((x, -2.0 + .25 * abs(x), z)) for x in np.arange(-.54, .55, .04) 
 open_ = [(e, s) for e in eyes for s in spots if not meets(e, (s - e).normalized())]; print("SEE-THROUGH", len(open_), "of", len(eyes) * len(spots), [tuple(round(c, 2) for c in s) for _, s in open_[:6]])
 if open_: sys.exit("one can look out through the back")
 CABIN_PNG = os.path.join(bpy.app.tempdir, "cabin.png")
-if "--nobake" not in args or "--cabin" in args: inside.bake([interior, bpy.data.objects["dash_ends"], cab["steering"]], bpy.data.images["controls"], CABIN_PNG)
+if "--nobake" not in args or "--cabin" in args: inside.bake([interior, bpy.data.objects["dash_ends"], cab["steering"], cab["glovebox_lid"]], bpy.data.images["controls"], CABIN_PNG)
 if WIDE:
     import wide
     mat("carbon", (.5, .5, .5), .0, .78, tex="carbon"); mat("steel", (.50, .50, .51), .75, .62); mat("smoke", (.03, .033, .038), .0, .95, .58); mat("burnt", (.10, .08, .46), .85, .8)
@@ -417,6 +417,8 @@ def lod(o, ratios, angle=0, drop=0):
         if drop: bare(n, drop)
         simplify(n, r) if r < 1 else None; nodes.append(n)
 lod(body, (.40, .095) if WIDE else (.45, .135)); lod(glass, (.5, .2), 3); lod(gate, (.7, .4), 3); lod(hood, (.6, .3), 3); lod(interior, (.18,), drop=.17); lod(cab["steering"], (.25, .08)); lod(wing, (.4, .12)); lod(lip, (.5, .2)); lod(bayo, (.4, .09), drop=.035); lod(motor, (.4, .07), drop=.035)
+# From a few metres the glove box is just shut, as one mesh with the cabin.
+shut_ = dup(cab["glovebox_lid"], "shut"); shut_.data.transform(Matrix.Translation(shut_.location)); shut_.location = (0, 0, 0); bpy.context.view_layer.update(); join("interior@1", [bpy.data.objects["interior@1"], shut_])
 for w in ("fl", "fr", "rl", "rr"): lod(bpy.data.objects["wheel_" + w], (.5, .2)); lod(bpy.data.objects["rim_" + w], (.6, .18))
 for n in ("lid_l", "lid_r", "lamp_ind_l", "lamp_ind_r", "lamp_brake"): lod(bpy.data.objects[n], (.4, .12))
 # From afar: plain blocks and the bare lining. Simplifying the real cabin this far would push it out through the doors.

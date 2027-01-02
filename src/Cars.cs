@@ -194,6 +194,8 @@ namespace RX7FD
 
         internal static Car Mine => _all.Find(c => c.V != null && c.V.LocalPlayerIsInVehicle);
 
+        internal static LandVehicle ById(int net) => _all.Find(c => c.V != null && c.V.ObjectId == net)?.V;
+
         internal static void Refresh(LandVehicle v) => _all.Find(c => c.V == v)?.Refresh();
 
         internal static void Update()
